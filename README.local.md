@@ -30,7 +30,7 @@
 源码 `packages/bundle/base/cordis.patch.yml` 保持上游默认 `deepseek-v4-flash`。
 验证：`pnpm dsh --profile web --dump-config` 应显示 `model: deepseek-v4-pro`。
 
-## 3. 已知坑：exe 构建后 `pnpm dsh` 报错 [likely·未复现]
+## 3. 已知坑：exe 构建后 `pnpm dsh` 报错 [已证实·隔离复现]
 
 **症状（已证实）**：执行 `build-exe-for-python-sdk.ts` 之后，`pnpm dsh` 启动前 pnpm
 的 `verify-deps-before-run` 会触发 `install --production`，随后报错：
@@ -41,12 +41,24 @@
 Error [ERR_MODULE_NOT_FOUND]: Cannot find package 'lefthook' ... scripts/install-lefthook.mjs
 ```
 
-**根因（likely·未隔离复现）**：exe 构建内的 `pnpm deploy --prod --config.node-linker=hoisted`
-使 workspace 依赖状态失步，触发 pnpm 以 `--production` 重装，跳过 devDependencies，
-导致 `lefthook`（devDependency）丢失、root postinstall 失败。
-> 注意：`.modules.yaml` 的 `hoistedDependencies` 字段并非判断依据（isolated 布局同样会写该字段）。
+**根因（已证实·2026-08-14 隔离复现实验）**：单独执行 exe 构建内的 deploy 步骤
 
-**修复（已验证）**：
+```sh
+pnpm --filter dsh-jsonrpc-agent-pkg deploy --legacy --prod \
+  --config.node-linker=hoisted --config.auto-install-peers=false \
+  --config.link-workspace-packages=true <staging>
+```
+
+即可复现。实验结论：
+
+- deploy 步骤**不修改** `pnpm-lock.yaml`、`.modules.yaml`（哈希不变、仍为 `isolated`）、
+  任何被跟踪文件，也不删除 `lefthook`。
+- 污染点位于 pnpm 的**仓库外全局状态**（store `index.db`，`/Users/apple/Library/pnpm/store/v11/`）。
+- 该状态失步使 `pnpm dsh` 的 `verify-deps-before-run` 判定 node_modules 需重铺，
+  触发 `install --production`（跳过 devDependencies → 缺 `lefthook` → postinstall 失败），
+  且无 TTY 时先卡在 `ERR_PNPM_ABORTED_REMOVE_MODULES_DIR_NO_TTY`。
+
+**修复（已证实）**：
 
 ```sh
 CI=true pnpm install
