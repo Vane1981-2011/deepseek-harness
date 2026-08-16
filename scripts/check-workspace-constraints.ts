@@ -135,6 +135,8 @@ const packageFileExtras: Readonly<Record<string, readonly string[]>> = {
   '@deepseek-ai/dsh-base': ['cordis.patch.yml'],
   '@deepseek-ai/dsh-web-app': ['cordis.patch.yml'],
   '@deepseek-ai/dsh-headless': ['cordis.patch.yml'],
+  // zhixi also ships its PTC and Creative mode overlays and the global home patch beside the lib.
+  '@deepseek-ai/dsh-zhixi': ['cordis.patch.yml', 'ptc.cordis.yml', 'creative.cordis.yml', 'global.cordis.yml'],
   '@deepseek-ai/dsh-client-ui-theme': ['lib/styles'],
   // The Python runtime uses a distinct closed-resolution bin; the public CLI
   // keeps config-owned bare-package resolution through lib/bin.js.

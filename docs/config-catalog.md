@@ -428,6 +428,50 @@ export interface Config {
 
 Source: [`packages/client/hmr/src/index.ts:31`](../packages/client/hmr/src/index.ts)
 
+<a id="deepseek-aidsh-code-quality-guard"></a>
+
+## `@deepseek-ai/dsh-code-quality-guard`
+
+```ts config-catalog
+/**
+ * Plugin config, validated by the same-named schemastery schema plus the
+ * load-time checks in `apply` (misconfiguration fails loud: a non-integer or
+ * sub-1 `maxFindings` or `snippetChars` throws at plugin load). `include` /
+ * `exclude` entries are `*`-wildcard predicates over tool names at call time,
+ * not references to registry entries.
+ */
+export interface Config {
+  /** Tool-name patterns whose written payload is scanned (default `['write', 'edit']`). */
+  include?: string[]
+  /** Tool-name patterns transparent to the guard (neither scanned nor counted). */
+  exclude?: string[]
+  /** Maximum findings quoted in one review (default 6). */
+  maxFindings?: number
+  /** Maximum characters of a matched line quoted per finding (default 140). */
+  snippetChars?: number
+}
+```
+
+Source: [`packages/guard/code-quality-guard/src/index.ts:30`](../packages/guard/code-quality-guard/src/index.ts)
+
+<a id="deepseek-aidsh-code-runtime-python"></a>
+
+## `@deepseek-ai/dsh-code-runtime-python`
+
+```ts config-catalog
+/** Plugin config: every execution cap, changeable from `cordis.yml` (no hardcoded tunables). */
+export interface Config {
+  /** The Python interpreter to spawn, resolved from PATH (default `python3`). */
+  pythonExecutable?: string
+  /** Wall-clock ceiling in milliseconds; the run is killed and fails with kind `'timeout'` (default 60,000). */
+  timeoutMs?: number
+  /** Hard cap on captured log bytes; overflow fails with kind `'output-limit'` (default 1 MiB). */
+  maxOutputBytes?: number
+}
+```
+
+Source: [`packages/code-runtime/code-runtime-python/src/index.ts:162`](../packages/code-runtime/code-runtime-python/src/index.ts)
+
 <a id="deepseek-aidsh-code-runtime-worker-thread"></a>
 
 ## `@deepseek-ai/dsh-code-runtime-worker-thread`
@@ -891,6 +935,52 @@ Depends on: [`RetryPolicyConfig`](../packages/llm/llm/src/index.ts)
 
 Source: [`packages/llm/llm-deepseek/src/index.ts:62`](../packages/llm/llm-deepseek/src/index.ts)
 
+<a id="deepseek-aidsh-llm-ollama"></a>
+
+## `@deepseek-ai/dsh-llm-ollama`
+
+Requires: `llm`
+
+```ts config-catalog
+/**
+ * Plugin config, validated by the same-named schemastery schema. Every field
+ * is optional in yml: a missing base URL uses the local default, and an empty
+ * model catalog lets any installed model resolve by its wire name.
+ */
+export interface Config {
+  /** Endpoint base; defaults to the local Ollama OpenAI-compatible root. */
+  baseURL?: string
+  /** Default per-request output cap (default 4096); a model's own cap and explicit request values win. */
+  maxTokens?: number
+  /** Positive context capacity used when the selected model has no exact value (default 8192). */
+  defaultContextWindow?: number
+  /** Advisory models shown by discovery consumers; omission (default) resolves any model by name. */
+  models?: OllamaCatalogModel[]
+  /** Maximum provider idle time while one stream read is outstanding (default five minutes). */
+  streamIdleTimeoutMs?: number
+  /** Provider-owned model-request retry policy; omission uses normal defaults. */
+  retryPolicy?: RetryPolicyConfig
+}
+
+/** One optional model entry advertised by the direct-fetch adapter. */
+export interface OllamaCatalogModel {
+  /** Wire model id accepted by the local server (e.g. `llama3.2-vision:11b`). */
+  id: string
+  /** Selector label; defaults to {@link id}. */
+  name?: string
+  /** Optional selector detail for deployments with similar model variants. */
+  description?: string
+  /** Known combined request/response context capacity; omitted when deployment metadata is unavailable. */
+  contextWindow?: number
+  /** Per-request output cap for this model; omission falls back to the profile's {@link OllamaConnectionOptions.maxTokens}. */
+  maxTokens?: number
+}
+```
+
+Depends on: [`RetryPolicyConfig`](../packages/llm/llm/src/index.ts)
+
+Source: [`packages/llm/llm-ollama/src/index.ts:47`](../packages/llm/llm-ollama/src/index.ts)
+
 <a id="deepseek-aidsh-llm-pi-ai"></a>
 
 ## `@deepseek-ai/dsh-llm-pi-ai`
@@ -1277,6 +1367,30 @@ export interface ReconnectConfig {
 
 Source: [`packages/mcp/mcp-client/src/index.ts:98`](../packages/mcp/mcp-client/src/index.ts)
 
+<a id="deepseek-aidsh-memory-context"></a>
+
+## `@deepseek-ai/dsh-memory-context`
+
+Requires: `agents` · `tools`
+
+```ts config-catalog
+/**
+ * Plugin config, validated by the same-named schemastery schema plus the
+ * load-time checks in `apply` (a non-positive `maxInjectChars` or `maxEntries`
+ * throws at plugin load).
+ */
+export interface Config {
+  /** Memory-store path; empty uses `<dsh home>/memory.jsonl`. */
+  file?: string
+  /** Cap on the injected memory summary, in characters (default 4000). */
+  maxInjectChars?: number
+  /** Cap on retained notes; the oldest drop when exceeded (default 200). */
+  maxEntries?: number
+}
+```
+
+Source: [`packages/context/memory-context/src/index.ts:30`](../packages/context/memory-context/src/index.ts)
+
 <a id="deepseek-aidsh-message-feedback"></a>
 
 ## `@deepseek-ai/dsh-message-feedback`
@@ -1543,6 +1657,36 @@ export interface JsonRpcConfig {
 Depends on: `Readable` (`node:stream`) · `Writable` (`node:stream`)
 
 Source: [`packages/sdk/server/src/index.ts:25`](../packages/sdk/server/src/index.ts)
+
+<a id="deepseek-aidsh-security-guard"></a>
+
+## `@deepseek-ai/dsh-security-guard`
+
+```ts config-catalog
+/**
+ * Plugin config, validated by the same-named schemastery schema plus the
+ * load-time checks in `apply` (misconfiguration fails loud: a non-integer or
+ * sub-1 `maxFindings` or `snippetChars` throws at plugin load). `include` /
+ * `exclude` entries are `*`-wildcard predicates over tool names at call time,
+ * not references to registry entries.
+ */
+// The Config interface/schema and the source-stamp skeleton are the shared
+// sibling-guard surface (identical to code-quality-guard's); each guard stays
+// self-contained and independently loadable.
+/* jscpd:ignore-start */
+export interface Config {
+  /** Tool-name patterns whose written payload is scanned (default `['write', 'edit']`). */
+  include?: string[]
+  /** Tool-name patterns transparent to the guard (neither scanned nor counted). */
+  exclude?: string[]
+  /** Maximum findings quoted in one review (default 6). */
+  maxFindings?: number
+  /** Maximum characters of a matched line quoted per finding (default 140). */
+  snippetChars?: number
+}
+```
+
+Source: [`packages/guard/security-guard/src/index.ts:34`](../packages/guard/security-guard/src/index.ts)
 
 <a id="deepseek-aidsh-session-persistence-jsonl"></a>
 
@@ -2760,6 +2904,22 @@ export interface Config {
 
 Source: [`packages/workflow/tool-workflow/src/index.ts:33`](../packages/workflow/tool-workflow/src/index.ts)
 
+<a id="deepseek-aidsh-toolchain-context"></a>
+
+## `@deepseek-ai/dsh-toolchain-context`
+
+Requires: `agents`
+
+```ts config-catalog
+/** Per-session toolchain inventory. Invalid tool names fail plugin load. */
+export interface Config {
+  /** CLI tool names to probe; defaults to the curated toolchain list. */
+  tools?: string[]
+}
+```
+
+Source: [`packages/context/toolchain-context/src/index.ts:32`](../packages/context/toolchain-context/src/index.ts)
+
 <a id="deepseek-aidsh-tools"></a>
 
 ## `@deepseek-ai/dsh-tools`
@@ -3149,3 +3309,4 @@ Imported as libraries by other packages; a `cordis.yml` cannot load them.
 - `@deepseek-ai/dsh-typert-generator` ([`packages/typert/generator/src/index.ts`](../packages/typert/generator/src/index.ts))
 - `@deepseek-ai/dsh-typert-protocol` ([`packages/typert/protocol/src/index.ts`](../packages/typert/protocol/src/index.ts))
 - `@deepseek-ai/dsh-typert-registry` ([`packages/typert/registry/src/index.ts`](../packages/typert/registry/src/index.ts))
+- `@deepseek-ai/dsh-zhixi` ([`packages/bundle/zhixi/src/index.ts`](../packages/bundle/zhixi/src/index.ts))

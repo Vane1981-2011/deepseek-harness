@@ -1,0 +1,6 @@
+# Bilingual-pair consistency record (docs/i18n/README.md): the git blob hash of each
+# side as of the last confirmed-consistent state. Both languages carry equal authority;
+# after editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write .agents/notes/implemented/feature/2026-08-14-workbuddy-unique-skill-import.md
+2026-08-14-workbuddy-unique-skill-import.md: 874d6bcc6fc4298157230171d9419f475718f796
+2026-08-14-workbuddy-unique-skill-import.zh.md: af2079efc9abc29e6d6e14dd52f5b7a5492d6b05
