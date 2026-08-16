@@ -18,6 +18,8 @@ dsh 的智析一次性 bundle。[`cordis.patch.yml`](cordis.patch.yml) 直接叠
 | **PTC**（精确-工具-编码） | `dsh --profile zhixi --patch ./ptc.cordis.yml "task"` | 智析·严谨——能算不猜、验证先行 | `max` | 审计鉴证、财报分析、量化计算 |
 | **创造** | `dsh --profile zhixi --patch ./creative.cordis.yml "task"` | 智析·创造——交付优先生成 | `high`（adapter 默认） | 报告、建议书、绘本、漫画、视频、单页前端 |
 
+标准 persona 也会按任务类型自路由执行姿态——严谨（数字不能错→能算不猜、验证先行）、创造（交付成品→格式优先）、标准（其余→均衡）——因此即使不套 overlay，模型也会自适应其严谨/交付侧重。上面的 overlay 在配置层强制单一姿态（推理档位+persona）；自路由是每个 surface 都可用的、仅 persona 层的软自适应。
+
 ## 全局 home 补丁（所有 surface）
 
 [`global.cordis.yml`](global.cordis.yml) 让**每一个** dsh surface——Web 界面、`headless` 以及未来的 profile——都以智析身份启动，并带跨会话记忆与本地工具链感知。安装为 home 级补丁层：

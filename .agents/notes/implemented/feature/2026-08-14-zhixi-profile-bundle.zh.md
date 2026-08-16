@@ -12,7 +12,7 @@ Python 代码运行时（`dsh-code-runtime-python`）与本地工具链上下文
 
 新增 `packages/bundle/zhixi`，作为一次性 bundle 注册为 `zhixi` profile（`PROFILE_TEMPLATES` 增加 `zhixi: ['@deepseek-ai/dsh-base', '@deepseek-ai/dsh-zhixi']`）。其 `cordis.patch.yml` 叠加在 `dsh-base` 之上：
 
-- `system-prompt` persona——智析身份：以财务投资与战略决策为核心的全栈分析智体，点明五大能力域（财务投资、战略决策、深度推理、代码工程、内容交付）与五条工作铁律，用 `{{model}}`／`{{cwd}}` 模板化。它点名能力域而非 122 项技能，因为 persona 挂在每次请求上，具体技能由 `skill` 工具按需加载。
+- `system-prompt` persona——智析身份：以财务投资与战略决策为核心的全栈分析智体，点明五大能力域（财务投资、战略决策、深度推理、代码工程、内容交付）与五条工作铁律，用 `{{model}}`／`{{cwd}}` 模板化。它点名能力域而非 122 项技能，因为 persona 挂在每次请求上，具体技能由 `skill` 工具按需加载。它还按任务类型自路由执行姿态（严谨／创造／标准），是每个 surface 都可用的、仅 persona 层的软自适应；下面的 overlay 在配置层强制单一姿态。
 - `tools.mode: code`——面向模型的表面收敛为带 Python SDK 的 `run_code`。
 - `insert code-runtime`——`dsh-code-runtime-python`，使 `run_code` 程序在真实本地 `python3` 中运行。
 - `insert toolchain-context`——每次会话一次 CLI 可用性快照。

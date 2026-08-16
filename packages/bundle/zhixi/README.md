@@ -18,6 +18,8 @@ The bundle ships one default persona plus two mode overlays that swap only the p
 | **PTC** (Precision-Tool-Code) | `dsh --profile zhixi --patch ./ptc.cordis.yml "task"` | 智析·严谨 — compute-don't-guess, verify-before-conclude | `max` | audit assurance, financial-statement analysis, quantitative computation |
 | **创造** (Creative) | `dsh --profile zhixi --patch ./creative.cordis.yml "task"` | 智析·创造 — delivery-first generation | `high` (adapter default) | reports, advisory books, picture books, comics, video, single-page frontends |
 
+The standard persona also self-routes its execution posture by task type — 严谨 (numbers-must-not-be-wrong → compute-don't-guess, verify-before-conclude), 创造 (delivery artifacts → format-first), 标准 (everything else → balanced) — so the model adapts its rigor/emphasis even without an overlay. The overlays force one posture at the config level (reasoning effort + persona); the self-routing is the softer, persona-only adaptation available on every surface.
+
 ## Global home patch (all surfaces)
 
 [`global.cordis.yml`](global.cordis.yml) auto-adapts EVERY dsh surface — the Web GUI, `headless`, and future profiles — to start as 智析 with cross-session memory and local toolchain awareness. Install it as the home-level patch layer:

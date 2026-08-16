@@ -12,7 +12,7 @@ The Python code runtime (`dsh-code-runtime-python`) and the local toolchain cont
 
 Add `packages/bundle/zhixi`, a one-shot bundle registered as the `zhixi` profile (`PROFILE_TEMPLATES` gains `zhixi: ['@deepseek-ai/dsh-base', '@deepseek-ai/dsh-zhixi']`). Its `cordis.patch.yml` layers over `dsh-base`:
 
-- `system-prompt` persona — the 智析 identity: a full-stack analysis intellect centered on financial investment and strategic decision-making, naming five capability domains (financial investment, strategic decision, deep reasoning, code engineering, content delivery) and five working laws, templated with `{{model}}`/`{{cwd}}`. It names domains, not the 122 skills, because the persona rides every request and the `skill` tool loads specific skills on demand.
+- `system-prompt` persona — the 智析 identity: a full-stack analysis intellect centered on financial investment and strategic decision-making, naming five capability domains (financial investment, strategic decision, deep reasoning, code engineering, content delivery) and five working laws, templated with `{{model}}`/`{{cwd}}`. It names domains, not the 122 skills, because the persona rides every request and the `skill` tool loads specific skills on demand. It also self-routes its execution posture by task type (严谨 / 创造 / 标准), the persona-only soft adaptation available on every surface; the overlays below force one posture at the config level.
 - `tools.mode: code` — the model-facing surface collapses to `run_code` with the Python SDK.
 - `insert code-runtime` — `dsh-code-runtime-python`, so `run_code` programs run in a real local `python3`.
 - `insert toolchain-context` — one CLI-availability snapshot per session.
