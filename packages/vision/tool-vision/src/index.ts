@@ -32,8 +32,8 @@ export const inject = ['tools']
 export const DEFAULT_OLLAMA_BASE_URL = 'http://localhost:11434'
 /** Default OpenAI-compatible vision-proxy base URL. */
 export const DEFAULT_OPENAI_BASE_URL = 'http://localhost:9091/v1'
-/** Default vision model (Ollama's MiniCPM-V, also the proxy's routed model). */
-export const DEFAULT_MODEL = 'minicpm-v:8b'
+/** Default vision model (a local Llama 3.2 Vision, also served by Ollama's OpenAI-compatible endpoint). */
+export const DEFAULT_MODEL = 'llama3.2-vision:11b'
 /** Default per-call deadline (ms). */
 export const DEFAULT_TIMEOUT_MS = 30_000
 /** Default image byte cap (10 MiB). */
@@ -49,7 +49,7 @@ export interface Config {
   backend?: 'ollama' | 'openai'
   /** Endpoint base; empty uses the backend's default (`http://localhost:11434` or `http://localhost:9091/v1`). */
   baseURL?: string
-  /** Wire model id (default `minicpm-v:8b`). */
+  /** Wire model id (default `llama3.2-vision:11b`). */
   model?: string
   /** Per-call deadline in milliseconds (default 30000). */
   timeoutMs?: number

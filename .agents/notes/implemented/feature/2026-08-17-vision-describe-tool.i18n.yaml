@@ -2,5 +2,5 @@
 # side as of the last confirmed-consistent state. Both languages carry equal authority;
 # after editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write .agents/notes/implemented/feature/2026-08-17-vision-describe-tool.md
-2026-08-17-vision-describe-tool.md: d0fdcad9d9ab486d1af18317e626a66ecc085296
-2026-08-17-vision-describe-tool.zh.md: f4feb3db91dc4a6c4d18052ed3c877f4d4d00651
+2026-08-17-vision-describe-tool.md: 27001c6b08c25d6fdae1f1c164a0f102ff55e7ea
+2026-08-17-vision-describe-tool.zh.md: e18bba410ed4596a7093a4bf224b5df8f96ed357

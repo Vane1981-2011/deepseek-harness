@@ -7,14 +7,15 @@ import * as ToolVision from '@deepseek-ai/dsh-tool-vision'
 
 /**
  * Real-API end-to-end: `vision_describe` runs against a local Ollama vision
- * model and returns a description for a real image. Self-skips when Ollama is
- * unreachable or the configured model is not pulled, so keyless CI stays green;
- * a machine with `ollama pull <model>` runs it. Override the model with
- * `DSH_VISION_E2E_MODEL`.
+ * model through both backends — native `/api/generate` and Ollama's
+ * OpenAI-compatible `/v1/chat/completions` — and returns a description for a
+ * real image. Self-skips when Ollama is unreachable or the configured model is
+ * not pulled, so keyless CI stays green; a machine with `ollama pull <model>`
+ * runs it. Override the model with `DSH_VISION_E2E_MODEL`.
  */
 
 const OLLAMA_URL = 'http://127.0.0.1:11434'
-const MODEL = process.env.DSH_VISION_E2E_MODEL ?? 'llama3.2-vision:11b'
+const MODEL = process.env.DSH_VISION_E2E_MODEL ?? ToolVision.DEFAULT_MODEL
 
 /** A 64x64 solid-red PNG, decoded in-line so the test needs no fixture file. */
 const RED_PNG_BASE64 =
@@ -34,23 +35,42 @@ async function hasVisionModel(): Promise<boolean> {
 
 const visionModelAvailable = await hasVisionModel()
 
-describe.skipIf(!visionModelAvailable)('vision_describe against a real Ollama model', () => {
-  it('describes a real image end to end', async () => {
-    const ctx = new Context()
-    await ctx.plugin(SystemPrompt, {})
-    await ctx.plugin(ToolRuntime, {})
-    // Local inference can exceed the 30s default on a cold model load.
-    await ctx.plugin(ToolVision, { baseURL: OLLAMA_URL, model: MODEL, timeoutMs: 120_000 })
+/** Boot the tool registry plus tool-vision against the real Ollama endpoint. */
+async function harness(config: object = {}): Promise<Context> {
+  const ctx = new Context()
+  await ctx.plugin(SystemPrompt, {})
+  await ctx.plugin(ToolRuntime, {})
+  // Local inference can exceed the 30s default on a cold model load.
+  await ctx.plugin(ToolVision, Object.assign({ baseURL: OLLAMA_URL, model: MODEL, timeoutMs: 120_000 }, config))
+  return ctx
+}
 
-    const result = await ctx.tools.execute({
-      signal: new AbortController().signal,
-      callId: CallId('vision-real-e2e'),
-      name: 'vision_describe',
-      arguments: {
-        image: `data:image/png;base64,${RED_PNG_BASE64}`,
-        prompt: 'What color is this image? Answer in one word.',
-      },
-    })
+/** Dispatch `vision_describe` over the red image, as the loop would. */
+function describeImage(ctx: Context, callId: string) {
+  return ctx.tools.execute({
+    signal: new AbortController().signal,
+    callId: CallId(callId),
+    name: 'vision_describe',
+    arguments: {
+      image: `data:image/png;base64,${RED_PNG_BASE64}`,
+      prompt: 'What color is this image? Answer in one word.',
+    },
+  })
+}
+
+describe.skipIf(!visionModelAvailable)('vision_describe against a real Ollama model', () => {
+  it('describes a real image through the native Ollama backend', async () => {
+    const ctx = await harness()
+    const result = await describeImage(ctx, 'vision-real-ollama')
+
+    expect(result.isError).toBe(false)
+    expect(typeof result.value).toBe('string')
+    expect((result.value as string).length).toBeGreaterThan(0)
+  }, 180_000)
+
+  it('describes a real image through the OpenAI-compatible backend', async () => {
+    const ctx = await harness({ backend: 'openai', baseURL: `${OLLAMA_URL}/v1` })
+    const result = await describeImage(ctx, 'vision-real-openai')
 
     expect(result.isError).toBe(false)
     expect(typeof result.value).toBe('string')

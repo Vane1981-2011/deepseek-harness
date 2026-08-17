@@ -10,7 +10,7 @@
 |---|---|---|
 | `backend` | `ollama` | 传输方式：`ollama`（原生 `/api/generate`）或 `openai`（OpenAI 兼容 `/chat/completions`）。 |
 | `baseURL` | `''` | 端点基址；为空时用后端默认值（`http://localhost:11434` 或 `http://localhost:9091/v1`）。 |
-| `model` | `minicpm-v:8b` | 线上模型 id。 |
+| `model` | `llama3.2-vision:11b` | 线上模型 id。 |
 | `timeoutMs` | `30000` | 单次调用截止时间；同时是工具的协作式 `timeoutMs`。 |
 | `apiKey` | `''` | `openai` 后端的 bearer token；为空则不发送 Authorization 头。 |
 | `maxImageBytes` | `10485760` | 单张图片的字节上限（10 MiB）。 |
@@ -22,7 +22,7 @@
   name: '@deepseek-ai/dsh-tool-vision'
   config:
     backend: ollama
-    model: minicpm-v:8b
+    model: llama3.2-vision:11b
 ```
 
 ## 工具
@@ -68,7 +68,7 @@
 
 ## 已知限制与暂缓事项
 
-- **本地模型质量**——默认 `minicpm-v:8b` 是小模型；密集图表或手写识别可能需要通过 `model`/`backend` 设置更强模型。
+- **本地模型质量**——默认 `llama3.2-vision:11b` 是本地模型；密集图表或手写识别可能需要通过 `model`/`backend` 设置更强模型。
 - **仅静态图片**——视频抽帧与 OCR 优先流程仍是 `multimodal-bridge`/`vision-proxy` 技能的范围，尚未成为一等工具路径。
 - **无结果缓存**——相同图片会重复调用后端；vision-proxy 技能的 SHA-256 缓存尚未接入本工具。
 - **每个组合单一后端**——工具从配置注册单一后端；Ollama 与代理之间的自动故障转移尚未实现。

@@ -53,7 +53,7 @@ describe('vision_describe tool', () => {
     expect(result.value).toBe('a cat on a mat')
     expect(server.requests[0]!.path).toBe('/api/generate')
     expect(server.requests[0]!.body).toMatchObject({
-      model: 'minicpm-v:8b',
+      model: ToolVision.DEFAULT_MODEL,
       prompt: 'Describe this image in detail.',
       stream: false,
     })
@@ -78,7 +78,7 @@ describe('vision_describe tool', () => {
       model: string
       messages: Array<{ role: string; content: Array<{ type: string; text?: string; image_url?: { url: string } }> }>
     }
-    expect(body.model).toBe('minicpm-v:8b')
+    expect(body.model).toBe(ToolVision.DEFAULT_MODEL)
     expect(body.messages[0]!.content[0]).toEqual({ type: 'text', text: 'what animal?' })
     expect(body.messages[0]!.content[1]!.image_url!.url).toBe(`data:image/png;base64,${Buffer.from('fake-png-bytes').toString('base64')}`)
     // Keyless local proxy: no Authorization header.
@@ -101,12 +101,12 @@ describe('vision_describe tool', () => {
   })
 
   it('suggests ollama pull when the model is not found', async () => {
-    const { ctx } = await harness({}, [{ status: 404, body: { error: "model 'minicpm-v:8b' not found" } }])
+    const { ctx } = await harness({}, [{ status: 404, body: { error: `model '${ToolVision.DEFAULT_MODEL}' not found` } }])
     const result = await describeImage(ctx, `data:image/png;base64,${Buffer.from('x').toString('base64')}`)
 
     expect(result.isError).toBe(true)
     const text = result.content.map(block => block.type === 'text' ? block.text : '').join('')
-    expect(text).toContain('ollama pull minicpm-v:8b')
+    expect(text).toContain(`ollama pull ${ToolVision.DEFAULT_MODEL}`)
   })
 })
 

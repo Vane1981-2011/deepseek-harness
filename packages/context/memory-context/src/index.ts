@@ -110,6 +110,29 @@ function appendEntry(file: string, text: string, tags: string[], maxEntries: num
   return entries.length
 }
 
+/**
+ * Merge-or-append one note: an exact (case-insensitive, trimmed) match
+ * refreshes the matched note's timestamp and unions its tags, so a fact the
+ * summarizer re-extracts across turns is re-affirmed rather than skipped or
+ * duplicated. Otherwise a new note is appended. Truncates to the newest
+ * `maxEntries`; returns the retained count.
+ */
+function upsertEntry(file: string, text: string, tags: string[], maxEntries: number): number {
+  mkdirSync(dirname(file), { recursive: true })
+  const key = text.trim().toLowerCase()
+  const entries = readEntries(file)
+  const existing = entries.find(entry => entry.text.trim().toLowerCase() === key)
+  if (existing !== undefined) {
+    existing.ts = Date.now()
+    existing.tags = [...new Set([...existing.tags, ...tags])]
+  } else {
+    entries.push({ ts: Date.now(), text, tags })
+  }
+  const retained = entries.length > maxEntries ? entries.slice(-maxEntries) : entries
+  writeFileSync(file, `${retained.map(entry => JSON.stringify(entry)).join('\n')}\n`)
+  return retained.length
+}
+
 /** Render the newest notes, newest first, bounded by `maxChars`. */
 function renderMemory(entries: MemoryEntry[], maxChars: number): string {
   const lines: string[] = []
@@ -331,15 +354,11 @@ async function summarizeTurn(
     .filter(block => block.type === 'text')
     .map(block => block.text)
     .join('')
-  // Deduplicate against the retained store: a note whose text already exists
-  // (case-insensitive, trimmed) is skipped, so repeated turns on one topic do
-  // not re-persist the same fact.
-  const seen = new Set(readEntries(file).map(entry => entry.text.trim().toLowerCase()))
+  // Merge-or-append each note: an exact match re-affirms the existing note
+  // (fresh timestamp + tag union) instead of duplicating it, so repeated turns
+  // on one topic keep the fact recent without growing the store.
   for (const note of parseNotes(text, summarize.maxNotes as number)) {
-    const key = note.text.trim().toLowerCase()
-    if (seen.has(key)) continue
-    appendEntry(file, note.text, note.tags, maxEntries)
-    seen.add(key)
+    upsertEntry(file, note.text, note.tags, maxEntries)
   }
 }
 

@@ -12,7 +12,7 @@ Status: implemented
 
 新增 `packages/vision/tool-vision`，一个注册面向模型 `vision_describe` 工具的单一工具包：读取一张图片（本地文件路径、http(s) URL 或 base64 数据 URI）并返回文字描述。后端对本包私有——工具是它唯一的消费者，因此不声明公开服务（「单一内部调用者」的反面气味）。
 
-- **后端**——私有 `VisionBackend` 接口配两个由配置 `backend` 选择的具体实现：`OllamaVisionBackend`（无鉴权原生 `POST /api/generate`，base64 `images`）与 `OpenAIVisionBackend`（OpenAI 兼容 `POST /chat/completions`，带 `image_url` 数据 URL，可选 bearer token）。默认：`ollama` 位于 `http://localhost:11434`，模型 `minicpm-v:8b`。
+- **后端**——私有 `VisionBackend` 接口配两个由配置 `backend` 选择的具体实现：`OllamaVisionBackend`（无鉴权原生 `POST /api/generate`，base64 `images`）与 `OpenAIVisionBackend`（OpenAI 兼容 `POST /chat/completions`，带 `image_url` 数据 URL，可选 bearer token）。默认：`ollama` 位于 `http://localhost:11434`，模型 `llama3.2-vision:11b`（目标机器已拉取的本地视觉模型；`minicpm-v:8b` 仍可作为 `model` 配置选择）。
 - **图片来源**——工具解码数据 URI、抓取 http(s) URL 或读取本地路径，为 OpenAI 推断媒体类型，并在任何后端调用前执行 `maxImageBytes` 上限（默认 10 MiB）与空图片拒绝。
 - **截止时间**——`AbortSignal.any([exec.signal, AbortSignal.timeout(timeoutMs)])` 同时约束图片来源与后端调用；工具声明同一 `timeoutMs` 作为其协作式预算。
 - **错误**——结构化 `VisionError`（`VISION_IMAGE`、`VISION_OVERSIZE`、`VISION_TRANSPORT`、`VISION_BACKEND`、`VISION_EMPTY`）以错误工具结果呈现；未知 `backend`、空 `model` 或非正上限在加载时快速失败。

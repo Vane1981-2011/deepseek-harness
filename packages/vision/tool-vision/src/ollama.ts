@@ -15,7 +15,7 @@ export const DEFAULT_DESCRIBE_PROMPT = 'Describe this image in detail.'
 export interface OllamaVisionOptions {
   /** Endpoint base; `/api/generate` is appended. */
   readonly baseURL: string
-  /** Wire model id (e.g. `minicpm-v:8b`). */
+  /** Wire model id (e.g. `llama3.2-vision:11b`). */
   readonly model: string
 }
 

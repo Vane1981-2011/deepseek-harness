@@ -2893,7 +2893,7 @@ export interface Config {
   backend?: 'ollama' | 'openai'
   /** Endpoint base; empty uses the backend's default (`http://localhost:11434` or `http://localhost:9091/v1`). */
   baseURL?: string
-  /** Wire model id (default `minicpm-v:8b`). */
+  /** Wire model id (default `llama3.2-vision:11b`). */
   model?: string
   /** Per-call deadline in milliseconds (default 30000). */
   timeoutMs?: number

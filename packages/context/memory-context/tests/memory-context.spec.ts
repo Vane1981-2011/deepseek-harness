@@ -172,22 +172,25 @@ describe('post-turn summarizer', () => {
     expect(line.text).toBe('fenced note')
   })
 
-  it('does not re-persist a note whose text already exists', async () => {
+  it('re-affirms an existing note by refreshing it and unioning tags', async () => {
     const ctx = await harness({ summarize: { enabled: true } })
     const file = join(root!, 'memory.jsonl')
-    await writeFile(file, `${JSON.stringify({ ts: 1, text: 'user prefers DuPont-first analysis', tags: [] })}\n`)
+    await writeFile(file, `${JSON.stringify({ ts: 1, text: 'user prefers DuPont-first analysis', tags: ['preference'] })}\n`)
 
     const adapter = new MockAdapter([
       textResponse('done'),
-      textResponse('[{"text": "user prefers DuPont-first analysis"}]'),
+      textResponse('[{"text": "user prefers DuPont-first analysis", "tags": ["finance"]}]'),
     ])
     ctx.llm.registerAdapter(['mock'], adapter)
     const agent = ctx.agentLoop.create(SessionId('a1'), { provider: 'mock', model: 'mock' })
     agent.followup(createUserMessage({ content: [{ type: 'text', text: 'go' }], source: { kind: 'user' } }))
     await waitForIdle(ctx, agent)
 
-    const lines = (await readFile(file, 'utf8')).trim().split('\n')
-    expect(lines).toHaveLength(1)
+    // One note, re-affirmed: fresh timestamp and the tag union, not a duplicate.
+    const line = JSON.parse((await readFile(file, 'utf8')).trim()) as { ts: number; text: string; tags: string[] }
+    expect(line.text).toBe('user prefers DuPont-first analysis')
+    expect(line.tags).toEqual(['preference', 'finance'])
+    expect(line.ts).toBeGreaterThan(1)
   })
 
   it('appends nothing when the summarizer output is not a JSON array', async () => {

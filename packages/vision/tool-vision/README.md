@@ -10,7 +10,7 @@ The model-facing `vision_describe` tool: read an image (a local file path, an ht
 |---|---|---|
 | `backend` | `ollama` | Transport: `ollama` (native `/api/generate`) or `openai` (OpenAI-compatible `/chat/completions`). |
 | `baseURL` | `''` | Endpoint base; empty uses the backend's default (`http://localhost:11434` or `http://localhost:9091/v1`). |
-| `model` | `minicpm-v:8b` | Wire model id. |
+| `model` | `llama3.2-vision:11b` | Wire model id. |
 | `timeoutMs` | `30000` | Per-call deadline; also the tool's cooperative `timeoutMs`. |
 | `apiKey` | `''` | Bearer token for the `openai` backend; empty sends no Authorization header. |
 | `maxImageBytes` | `10485760` | Cap on one image's bytes (10 MiB). |
@@ -22,7 +22,7 @@ An unknown `backend`, empty `model`, or non-positive `timeoutMs`/`maxImageBytes`
   name: '@deepseek-ai/dsh-tool-vision'
   config:
     backend: ollama
-    model: minicpm-v:8b
+    model: llama3.2-vision:11b
 ```
 
 ## Tool
@@ -68,7 +68,7 @@ Append-only; newly visible content follows the reusable request prefix and does 
 
 ## Known Limitations and Deferred Work
 
-- **Local model quality** — the default `minicpm-v:8b` is a small local model; dense charts or handwriting may need a stronger model set via `model`/`backend`.
+- **Local model quality** — the default `llama3.2-vision:11b` is a local model; dense charts or handwriting may need a stronger model set via `model`/`backend`.
 - **Still images only** — video frame extraction and OCR-first workflows remain the `multimodal-bridge`/`vision-proxy` skills' territory, not a first-class tool path.
 - **No result cache** — identical images re-run the backend; the vision-proxy skill's SHA-256 cache is not wired into this tool.
 - **One backend per composition** — the tool registers a single backend from config; failover between Ollama and a proxy is not automatic.

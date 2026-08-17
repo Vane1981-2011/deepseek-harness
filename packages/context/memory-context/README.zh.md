@@ -28,7 +28,7 @@
 - **每次会话注入一次**——第一轮的第一步读取存储并前置最新笔记（受 `maxInjectChars` 约束）；后续轮次静默。标记是 `WeakMap<Agent, boolean>`。
 - **追加式存储**——`memory_remember` 追加一行 JSONL；超出 `maxEntries` 时重写文件保留最新笔记。
 - **子串召回**——`memory_recall` 对笔记文本与标签做大小写不敏感匹配。
-- **轮后摘要（可选开启）**——设置 `summarize.enabled` 后，每个已完成轮次的转录被摘要为 0..`maxNotes` 条持久笔记并自动追加；摘要失败是尽力而为，绝不打断轮次。
+- **轮后摘要（可选开启）**——设置 `summarize.enabled` 后，每个已完成轮次的转录被摘要为 0..`maxNotes` 条持久笔记；精确匹配会就地重申既有笔记（刷新时间戳、合并标签）而非重复追加。摘要失败是尽力而为，绝不打断轮次。
 
 ## 工具
 
@@ -81,7 +81,7 @@ Cross-session memory (recent notes):
 
 #### Token 影响
 
-每个已完成轮次：受 `summarize.maxTranscriptChars` 约束的转录，加上固定指令与 `1024` token 的输出上限。调用携带 `purpose: 'memory'`，DeepSeek 适配器据此映射为 `thinking: disabled`，因此抽取不烧全量推理 token；与保留存储大小写不敏感匹配的重复笔记会被跳过。
+每个已完成轮次：受 `summarize.maxTranscriptChars` 约束的转录，加上固定指令与 `1024` token 的输出上限。调用携带 `purpose: 'memory'`，DeepSeek 适配器据此映射为 `thinking: disabled`，因此抽取不烧全量推理 token；精确（大小写不敏感）匹配会就地重申——刷新时间戳、合并标签——而非追加。
 
 #### KV Cache 影响
 

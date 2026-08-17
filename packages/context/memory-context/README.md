@@ -28,7 +28,7 @@ Cross-session memory for the exclusive agent. On the first step of each session 
 - **Inject once per session** — the first step of the first turn reads the store and prepends the newest notes (bounded by `maxInjectChars`); later turns are silent. The flag is a `WeakMap<Agent, boolean>`.
 - **Append-only store** — `memory_remember` appends one JSONL line; exceeding `maxEntries` rewrites the file keeping the newest notes.
 - **Substring recall** — `memory_recall` matches case-insensitively against note text and tags.
-- **Post-turn summarization (opt-in)** — with `summarize.enabled`, each completed turn's transcript is summarized into 0..`maxNotes` durable notes appended automatically; a summarization failure is best-effort and never breaks the turn.
+- **Post-turn summarization (opt-in)** — with `summarize.enabled`, each completed turn's transcript is summarized into 0..`maxNotes` durable notes; an exact match re-affirms the existing note (fresh timestamp, tag union) instead of duplicating it. A summarization failure is best-effort and never breaks the turn.
 
 ## Tools
 
@@ -81,7 +81,7 @@ With `summarize.enabled`, after each completed turn an auxiliary model call rece
 
 #### Token effect
 
-Per completed turn: a transcript bounded by `summarize.maxTranscriptChars` plus a fixed directive and a `1024`-token output cap. The call carries `purpose: 'memory'`, which the DeepSeek adapter maps to `thinking: disabled`, so the extraction does not spend full-reasoning tokens; a duplicate note (case-insensitive match against the retained store) is skipped.
+Per completed turn: a transcript bounded by `summarize.maxTranscriptChars` plus a fixed directive and a `1024`-token output cap. The call carries `purpose: 'memory'`, which the DeepSeek adapter maps to `thinking: disabled`, so the extraction does not spend full-reasoning tokens; an exact (case-insensitive) match is re-affirmed in place — fresh timestamp and tag union — rather than appended.
 
 #### KV Cache effect
 

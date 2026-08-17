@@ -2,5 +2,5 @@
 # side as of the last confirmed-consistent state. Both languages carry equal authority;
 # after editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write .agents/notes/implemented/feature/2026-08-17-memory-post-turn-summarizer.md
-2026-08-17-memory-post-turn-summarizer.md: 1202c2d8265db6a5a6db8353e4cc7a9700bb981c
-2026-08-17-memory-post-turn-summarizer.zh.md: 107d1a34c6eb28b4f974201e66e168e3d3d8365c
+2026-08-17-memory-post-turn-summarizer.md: 8ad5707647ccd28efe12305a353fac3a8195da3e
+2026-08-17-memory-post-turn-summarizer.zh.md: 316b47e066368b029fcfc97a05bec8f640febe7d
