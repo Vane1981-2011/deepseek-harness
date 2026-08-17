@@ -127,17 +127,21 @@ export class DocumentParseService extends Service {
   }
 
   /**
-   * Parse one window of a document. Resolves the format (explicit id or
-   * detection), streams the adapter's events, and returns the blocks fitting
-   * `maxBlocks` and `maxBlockChars`, with chunk offsets for paging. A missing
-   * file is the adapter's failure, not the service's: the service reports
-   * `sizeBytes` 0 and lets a real adapter throw `file-not-found`.
+   * Parse one window of a document. Stats the path first (a missing path
+   * throws `file-not-found`, a directory `not-a-file`), resolves the format
+   * (explicit id or detection; an unregistered id throws `format-unavailable`),
+   * then streams the adapter's events and returns the blocks fitting `maxBlocks`
+   * and `maxBlockChars`, with chunk offsets for paging.
    * @param request - path, optional format override, and window bounds.
    * @param signal - optional cancellation signal forwarded to the adapter.
    * @returns the assembled window with bookkeeping.
    */
   async parse(request: DocumentParseRequest, signal?: AbortSignal): Promise<ParsedDocument> {
     const { path } = request
+    const fileStat = await stat(path).catch(() => { throw new DocumentParseError(`file not found: ${path}`, 'file-not-found') })
+    if (fileStat.isDirectory()) {
+      throw new DocumentParseError(`path is a directory, not a file: ${path}`, 'not-a-file')
+    }
     const detected = request.format !== undefined
       ? { id: request.format, detectedBy: 'explicit' as const }
       : await this.detectFormat(path, signal)
@@ -145,13 +149,8 @@ export class DocumentParseService extends Service {
     if (format === undefined) {
       throw new DocumentParseError(`no adapter is registered for format "${detected.id}"`, 'format-unavailable')
     }
-    const fileStat = await stat(path).catch(() => null)
-    if (fileStat?.isDirectory() === true) {
-      throw new DocumentParseError(`path is a directory, not a file: ${path}`, 'not-a-file')
-    }
-    const sizeBytes = fileStat?.size ?? 0
-    if (format.requiresWholeFile && sizeBytes > this.config.maxFileBytes) {
-      throw new DocumentParseError(`file ${path} is ${sizeBytes} bytes, above maxFileBytes ${this.config.maxFileBytes}`, 'file-too-large')
+    if (format.requiresWholeFile && fileStat.size > this.config.maxFileBytes) {
+      throw new DocumentParseError(`file ${path} is ${fileStat.size} bytes, above maxFileBytes ${this.config.maxFileBytes}`, 'file-too-large')
     }
     const blockOffset = request.blockOffset ?? 0
     const maxBlocks = request.maxBlocks ?? this.config.maxBlocks
@@ -195,7 +194,7 @@ export class DocumentParseService extends Service {
       }
     }
     return {
-      file: { path, format: detected.id, detectedBy: detected.detectedBy, sizeBytes },
+      file: { path, format: detected.id, detectedBy: detected.detectedBy, sizeBytes: fileStat.size },
       metadata, outline, blocks,
       chunk: { offset: blockOffset, nextOffset: blockOffset + returned, hasMore: stopped },
       stats: { charCount: blocks.reduce((n, b) => n + blockChars(b), 0), blockCount: blocks.length },
@@ -205,7 +204,8 @@ export class DocumentParseService extends Service {
   }
 
   /**
-   * Scan a directory, attempt every file up to `maxFiles`, and summarize each.
+   * Scan a directory, attempt files matching `patterns` (or every registered
+   * extension when `patterns` is omitted) up to `maxFiles`, and summarize each.
    * A file whose format cannot be detected, or that vanishes mid-scan, counts
    * toward `failed` without an entry; a detected file that fails to parse
    * yields a `status: 'error'` entry with its message.
@@ -218,7 +218,9 @@ export class DocumentParseService extends Service {
     const maxFiles = request.maxFiles ?? this.config.maxFiles
     const rootStat = await stat(directory).catch(() => { throw new DocumentParseError(`directory not found: ${directory}`, 'file-not-found') })
     if (!rootStat.isDirectory()) throw new DocumentParseError(`path is not a directory: ${directory}`, 'not-a-directory')
-    const matcher = patterns !== undefined ? compilePatterns(patterns) : () => true
+    const matcher = patterns !== undefined
+      ? compilePatterns(patterns)
+      : (rel: string) => this.extIndex.has(extname(rel).slice(1).toLowerCase())
     const entries = (await readdir(directory, { recursive, withFileTypes: true }))
       .filter(entry => entry.isFile())
       .map(entry => join(entry.parentPath, entry.name))

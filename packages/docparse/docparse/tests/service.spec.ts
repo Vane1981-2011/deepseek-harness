@@ -2,7 +2,7 @@ import { Context } from '@deepseek-ai/cordis'
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import DocumentParseService from '../src/service.ts'
 import { DocumentParseError } from '../src/index.ts'
 import type { DocumentBlock, DocumentFormat, ParsedDocument } from '../src/index.ts'
@@ -23,6 +23,20 @@ async function withService(run: (ctx: Context, svc: DocumentParseService) => Pro
   const svc = new DocumentParseService(ctx, { maxBlocks: 2, maxBlockChars: 40, maxFiles: 10, maxFileBytes: 64, maxInflatedBytes: 128 })
   await run(ctx, svc)
 }
+
+/** A real file the fake adapters never open; parse/scan stat it for size and existence. */
+let tmpDir = ''
+let realFile = ''
+
+beforeAll(async () => {
+  tmpDir = await mkdtemp(join(tmpdir(), 'docparse-'))
+  realFile = join(tmpDir, 'real.txt')
+  await writeFile(realFile, 'hello')
+})
+
+afterAll(async () => {
+  await rm(tmpDir, { recursive: true, force: true })
+})
 
 describe('DocumentParseService', () => {
   it('registers formats, rejects duplicates, and unregisters on dispose', async () => {
@@ -51,8 +65,8 @@ describe('DocumentParseService', () => {
         { kind: 'paragraph', inline: [{ text: 'c' }] },
         { kind: 'paragraph', inline: [{ text: 'd' }] },
       ]))
-      const out: ParsedDocument = await svc.parse({ path: '/x.txt', blockOffset: 1, maxBlocks: 2, maxBlockChars: 40 })
-      expect(out.file).toEqual({ path: '/x.txt', format: 'text', detectedBy: 'extension', sizeBytes: 0 })
+      const out: ParsedDocument = await svc.parse({ path: realFile, blockOffset: 1, maxBlocks: 2, maxBlockChars: 40 })
+      expect(out.file).toEqual({ path: realFile, format: 'text', detectedBy: 'extension', sizeBytes: 5 })
       expect(out.chunk).toEqual({ offset: 1, nextOffset: 3, hasMore: true })
       expect(out.stats).toEqual({ charCount: 21, blockCount: 2 })
       expect(out.truncated).toBe(false)
@@ -65,7 +79,7 @@ describe('DocumentParseService', () => {
         { kind: 'paragraph', inline: [{ text: 'a'.repeat(30) }] },
         { kind: 'paragraph', inline: [{ text: 'b' }] },
       ]))
-      const out: ParsedDocument = await svc.parse({ path: '/x.txt', blockOffset: 0, maxBlocks: 2, maxBlockChars: 10 })
+      const out: ParsedDocument = await svc.parse({ path: realFile, blockOffset: 0, maxBlocks: 2, maxBlockChars: 10 })
       expect(out.blocks).toHaveLength(1)
       expect(out.truncated).toBe(true)
       expect(out.chunk).toEqual({ offset: 0, nextOffset: 1, hasMore: true })
@@ -78,10 +92,10 @@ describe('DocumentParseService', () => {
         { kind: 'quote', text: 'q'.repeat(20) },
         { kind: 'paragraph', inline: [{ text: 'a'.repeat(30) }] },
       ]))
-      const first: ParsedDocument = await svc.parse({ path: '/x.txt', blockOffset: 0, maxBlockChars: 10 })
+      const first: ParsedDocument = await svc.parse({ path: realFile, blockOffset: 0, maxBlockChars: 10 })
       expect(first.blocks.map(b => b.kind)).toEqual(['quote'])
       expect(first.truncated).toBe(true)
-      const second: ParsedDocument = await svc.parse({ path: '/x.txt', blockOffset: 1, maxBlockChars: 10 })
+      const second: ParsedDocument = await svc.parse({ path: realFile, blockOffset: 1, maxBlockChars: 10 })
       expect(second.blocks.map(b => b.kind)).toEqual(['paragraph'])
       expect(second.truncated).toBe(true)
     })
@@ -90,9 +104,17 @@ describe('DocumentParseService', () => {
   it('detects by extension and fails an explicit unknown format', async () => {
     await withService(async (_ctx, svc) => {
       svc.registerFormat(textFormat('text', []))
-      expect((await svc.detectFormat('/x.txt')).id).toBe('text')
-      await expect(svc.parse({ path: '/x.txt', format: 'markdown' }))
+      expect((await svc.detectFormat(realFile)).id).toBe('text')
+      await expect(svc.parse({ path: realFile, format: 'markdown' }))
         .rejects.toMatchObject({ code: 'format-unavailable' })
+    })
+  })
+
+  it('rejects a missing file with file-not-found', async () => {
+    await withService(async (_ctx, svc) => {
+      svc.registerFormat(textFormat('text', []))
+      await expect(svc.parse({ path: join(tmpDir, 'missing.txt') }))
+        .rejects.toMatchObject({ code: 'file-not-found' })
     })
   })
 
@@ -110,13 +132,13 @@ describe('DocumentParseService', () => {
           void signal
         },
       })
-      await expect(svc.parse({ path: '/x.txt' }, controller.signal)).rejects.toMatchObject({ code: 'cancelled' })
+      await expect(svc.parse({ path: realFile }, controller.signal)).rejects.toMatchObject({ code: 'cancelled' })
     })
   })
 
-  it('scan isolates per-file failures, skips unrecognizable files, and caps at maxFiles', async () => {
+  it('scan filters by registered extension by default, honors patterns, and caps at maxFiles', async () => {
     await withService(async (_ctx, svc) => {
-      const dir = await mkdtemp(join(tmpdir(), 'docparse-'))
+      const dir = await mkdtemp(join(tmpdir(), 'docparse-scan-'))
       try {
         await writeFile(join(dir, 'good.txt'), 'hello')
         await writeFile(join(dir, 'bad.md'), 'content')
@@ -131,13 +153,23 @@ describe('DocumentParseService', () => {
           },
         })
 
-        const result = await svc.scan({ directory: dir })
-        const byPath = new Map(result.files.map(file => [file.path, file]))
-        expect(byPath.get(join(dir, 'good.txt'))).toMatchObject({ format: 'text', status: 'ok' })
-        expect(byPath.get(join(dir, 'bad.md'))).toMatchObject({ format: 'markdown', status: 'error', error: 'boom' })
-        expect(byPath.has(join(dir, 'mystery.zzz'))).toBe(false)
-        expect(result.totals).toEqual({ files: 3, parsed: 1, failed: 2, totalBytes: 5 })
-        expect(result.truncated).toBe(false)
+        // (a) default: the unregistered `.zzz` extension is filtered out before detection.
+        const byDefault = await svc.scan({ directory: dir })
+        const defaultPaths = new Map(byDefault.files.map(file => [file.path, file]))
+        expect(defaultPaths.get(join(dir, 'good.txt'))).toMatchObject({ format: 'text', status: 'ok' })
+        expect(defaultPaths.get(join(dir, 'bad.md'))).toMatchObject({ format: 'markdown', status: 'error', error: 'boom' })
+        expect(defaultPaths.has(join(dir, 'mystery.zzz'))).toBe(false)
+        expect(byDefault.totals).toEqual({ files: 2, parsed: 1, failed: 1, totalBytes: 5 })
+        expect(byDefault.truncated).toBe(false)
+
+        // (b) an explicit '*' pattern attempts every file; the undetectable mystery.zzz fails with no entry.
+        const all = await svc.scan({ directory: dir, patterns: ['*'] })
+        const allPaths = new Map(all.files.map(file => [file.path, file]))
+        expect(allPaths.get(join(dir, 'good.txt'))).toMatchObject({ format: 'text', status: 'ok' })
+        expect(allPaths.get(join(dir, 'bad.md'))).toMatchObject({ format: 'markdown', status: 'error', error: 'boom' })
+        expect(allPaths.has(join(dir, 'mystery.zzz'))).toBe(false)
+        expect(all.totals).toEqual({ files: 3, parsed: 1, failed: 2, totalBytes: 5 })
+        expect(all.truncated).toBe(false)
 
         const capped = await svc.scan({ directory: dir, maxFiles: 1 })
         expect(capped.truncated).toBe(true)
