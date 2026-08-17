@@ -28,4 +28,13 @@ describe('parseCsv', () => {
       },
     ])
   })
+
+  it('rejects instead of hanging when the signal aborts the stream', async () => {
+    const controller = new AbortController()
+    const iterator = parseCsv(fixture, controller.signal)[Symbol.asyncIterator]()
+    await iterator.next()
+    await iterator.next()
+    controller.abort()
+    await expect(iterator.next()).rejects.toThrow()
+  })
 })

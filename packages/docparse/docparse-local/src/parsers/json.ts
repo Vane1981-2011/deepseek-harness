@@ -13,7 +13,13 @@ import { DocumentParseError } from '@deepseek-ai/dsh-docparse'
  * @returns an async sequence of parse events: metadata, an empty outline, then json blocks.
  */
 export async function* parseJson(path: string, signal?: AbortSignal): AsyncIterable<ParseEvent> {
-  const text = await readFile(path, { encoding: 'utf8', signal })
+  let text: string
+  try {
+    text = await readFile(path, { encoding: 'utf8', signal })
+  } catch (cause) {
+    if (signal?.aborted) throw new DocumentParseError(`parse cancelled: ${path}`, 'cancelled', cause)
+    throw cause
+  }
   let root: unknown
   try {
     root = JSON.parse(text)

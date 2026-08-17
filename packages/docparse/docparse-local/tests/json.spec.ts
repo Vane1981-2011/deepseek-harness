@@ -9,9 +9,9 @@ import { parseJson } from '../src/parsers/json.ts'
 const objectFixture = fileURLToPath(new URL('./fixtures/sample.json', import.meta.url))
 const arrayFixture = fileURLToPath(new URL('./fixtures/big-array.json', import.meta.url))
 
-async function collect(path: string): Promise<ParseEvent[]> {
+async function collect(path: string, signal?: AbortSignal): Promise<ParseEvent[]> {
   const events: ParseEvent[] = []
-  for await (const event of parseJson(path)) events.push(event)
+  for await (const event of parseJson(path, signal)) events.push(event)
   return events
 }
 
@@ -59,5 +59,11 @@ describe('parseJson', () => {
 
   it('rejects malformed JSON with code malformed-document', async () => {
     await expect(collect(malformed)).rejects.toMatchObject({ code: 'malformed-document' })
+  })
+
+  it('rejects with code cancelled when the signal aborts the read', async () => {
+    const controller = new AbortController()
+    controller.abort()
+    await expect(collect(objectFixture, controller.signal)).rejects.toMatchObject({ code: 'cancelled' })
   })
 })
