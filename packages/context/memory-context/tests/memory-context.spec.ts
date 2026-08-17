@@ -193,6 +193,53 @@ describe('post-turn summarizer', () => {
     expect(line.ts).toBeGreaterThan(1)
   })
 
+  it('replaces an existing note when the summarizer reports a refinement', async () => {
+    const ctx = await harness({ summarize: { enabled: true } })
+    const file = join(root!, 'memory.jsonl')
+    await writeFile(file, `${JSON.stringify({ ts: 1, text: 'user prefers DuPont-first analysis', tags: ['preference'] })}\n`)
+
+    const adapter = new MockAdapter([
+      textResponse('done'),
+      textResponse('[{"text": "user prefers DuPont-first, then cash-flow analysis", "tags": ["preference"], "refines": 1}]'),
+    ])
+    ctx.llm.registerAdapter(['mock'], adapter)
+    const agent = ctx.agentLoop.create(SessionId('a1'), { provider: 'mock', model: 'mock' })
+    agent.followup(createUserMessage({ content: [{ type: 'text', text: 'go' }], source: { kind: 'user' } }))
+    await waitForIdle(ctx, agent)
+
+    // The refined note replaces the existing one instead of adding a duplicate.
+    const line = JSON.parse((await readFile(file, 'utf8')).trim()) as { text: string; tags: string[] }
+    expect(line.text).toBe('user prefers DuPont-first, then cash-flow analysis')
+    expect(line.tags).toEqual(['preference'])
+  })
+
+  it('persists extracted entities and recalls them by value', async () => {
+    const ctx = await harness({ summarize: { enabled: true } })
+    const file = join(root!, 'memory.jsonl')
+
+    const adapter = new MockAdapter([
+      textResponse('done'),
+      textResponse('[{"text": "the client is a manufacturing group", "entities": [{"name": "client", "value": "ACME manufacturing"}]}]'),
+    ])
+    ctx.llm.registerAdapter(['mock'], adapter)
+    const agent = ctx.agentLoop.create(SessionId('a1'), { provider: 'mock', model: 'mock' })
+    agent.followup(createUserMessage({ content: [{ type: 'text', text: 'go' }], source: { kind: 'user' } }))
+    await waitForIdle(ctx, agent)
+
+    const line = JSON.parse((await readFile(file, 'utf8')).trim()) as { entities: Array<{ name: string; value: string }> }
+    expect(line.entities).toEqual([{ name: 'client', value: 'ACME manufacturing' }])
+
+    // recall matches the entity value, which is not in the note's text.
+    const recall = await ctx.tools.execute({
+      signal: testToolSignal,
+      callId: CallId('c-entity'),
+      name: 'memory_recall',
+      arguments: { query: 'ACME' },
+    })
+    expect(recall.isError).toBe(false)
+    expect(recall.value).toEqual(['the client is a manufacturing group'])
+  })
+
   it('appends nothing when the summarizer output is not a JSON array', async () => {
     const ctx = await harness({ summarize: { enabled: true } })
     const file = join(root!, 'memory.jsonl')
@@ -237,6 +284,8 @@ describe('config validation fails loud', () => {
     [{ summarize: { enabled: true, maxTranscriptChars: 0 } }, /maxTranscriptChars/],
     [{ summarize: { enabled: true, maxNotes: 0 } }, /maxNotes/],
     [{ summarize: { enabled: true, maxTranscriptChars: 1.5 } }, /maxTranscriptChars/],
+    [{ summarize: { enabled: true, maxConsolidateNotes: 0 } }, /maxConsolidateNotes/],
+    [{ summarize: { enabled: true, maxEntitiesPerNote: 0 } }, /maxEntitiesPerNote/],
   ])('rejects invalid config %#', async (config, message) => {
     const ctx = await spine()
     await expect(ctx.plugin(MemoryContext, config as Config)).rejects.toThrow(message)

@@ -39,12 +39,17 @@ export interface SummarizeConfig {
   maxTranscriptChars?: number
   /** Cap on notes extracted from one turn (default 5). */
   maxNotes?: number
+  /** Cap on existing notes fed to the summarizer for consolidation (default 20). */
+  maxConsolidateNotes?: number
+  /** Cap on entities extracted per note (default 5). */
+  maxEntitiesPerNote?: number
 }
 
 /**
  * Plugin config, validated by the same-named schemastery schema plus the
  * load-time checks in `apply` (a non-positive `maxInjectChars`, `maxEntries`,
- * `maxTranscriptChars`, or `maxNotes` throws at plugin load).
+ * `maxTranscriptChars`, `maxNotes`, `maxConsolidateNotes`, or
+ * `maxEntitiesPerNote` throws at plugin load).
  */
 export interface Config {
   /** Memory-store path; empty uses `<dsh home>/memory.jsonl`. */
@@ -63,6 +68,8 @@ const summarizeSchema: z<SummarizeConfig> = z.object({
   model: z.string().default(''),
   maxTranscriptChars: z.number().default(12000),
   maxNotes: z.number().default(5),
+  maxConsolidateNotes: z.number().default(20),
+  maxEntitiesPerNote: z.number().default(5),
 })
 
 export const Config: z<Config> = z.object({
@@ -72,15 +79,45 @@ export const Config: z<Config> = z.object({
   summarize: summarizeSchema,
 })
 
+/** One structured fact within a note: a short type label and its concrete value. */
+interface MemoryEntity {
+  name: string
+  value: string
+}
+
 /** One persisted note. */
 interface MemoryEntry {
   ts: number
   text: string
   tags: string[]
+  entities?: MemoryEntity[]
 }
 
 /** Hard cap on one summarizer-extracted note's text, in characters. */
 const MAX_NOTE_CHARS = 500
+/** Hard cap on one entity name/value, in characters. */
+const MAX_ENTITY_CHARS = 100
+
+/** Sanitize a raw `entities` value into validated name/value pairs; anything malformed yields nothing. */
+function sanitizeEntities(raw: unknown): MemoryEntity[] {
+  if (!Array.isArray(raw)) return []
+  const entities: MemoryEntity[] = []
+  for (const item of raw) {
+    if (typeof item !== 'object' || item === null) continue
+    const { name, value } = item as { name?: unknown; value?: unknown }
+    if (typeof name !== 'string' || name.trim().length === 0) continue
+    if (typeof value !== 'string' || value.trim().length === 0) continue
+    entities.push({ name: name.trim().slice(0, MAX_ENTITY_CHARS), value: value.trim().slice(0, MAX_ENTITY_CHARS) })
+  }
+  return entities
+}
+
+/** Union two entity lists by name; a later value supersedes an earlier one for the same name. */
+function mergeEntities(left: MemoryEntity[], right: MemoryEntity[]): MemoryEntity[] {
+  const byName = new Map<string, string>()
+  for (const entity of [...left, ...right]) byName.set(entity.name, entity.value)
+  return [...byName.entries()].map(([name, value]) => ({ name, value }))
+}
 
 /** Read every note from the JSONL store; a missing file or corrupt line yields nothing. */
 function readEntries(file: string): MemoryEntry[] {
@@ -90,7 +127,9 @@ function readEntries(file: string): MemoryEntry[] {
     if (line.trim() === '') continue
     try {
       const parsed = JSON.parse(line) as MemoryEntry
-      if (typeof parsed.text === 'string' && parsed.text.length > 0 && Array.isArray(parsed.tags)) entries.push(parsed)
+      if (typeof parsed.text === 'string' && parsed.text.length > 0 && Array.isArray(parsed.tags)) {
+        entries.push({ ts: parsed.ts, text: parsed.text, tags: parsed.tags, entities: sanitizeEntities(parsed.entities) })
+      }
     } catch {
       // skip a corrupt line
     }
@@ -112,12 +151,12 @@ function appendEntry(file: string, text: string, tags: string[], maxEntries: num
 
 /**
  * Merge-or-append one note: an exact (case-insensitive, trimmed) match
- * refreshes the matched note's timestamp and unions its tags, so a fact the
- * summarizer re-extracts across turns is re-affirmed rather than skipped or
- * duplicated. Otherwise a new note is appended. Truncates to the newest
- * `maxEntries`; returns the retained count.
+ * refreshes the matched note's timestamp and unions its tags and entities, so a
+ * fact the summarizer re-extracts across turns is re-affirmed rather than
+ * skipped or duplicated. Otherwise a new note is appended. Truncates to the
+ * newest `maxEntries`; returns the retained count.
  */
-function upsertEntry(file: string, text: string, tags: string[], maxEntries: number): number {
+function upsertEntry(file: string, text: string, tags: string[], entities: MemoryEntity[], maxEntries: number): number {
   mkdirSync(dirname(file), { recursive: true })
   const key = text.trim().toLowerCase()
   const entries = readEntries(file)
@@ -125,9 +164,36 @@ function upsertEntry(file: string, text: string, tags: string[], maxEntries: num
   if (existing !== undefined) {
     existing.ts = Date.now()
     existing.tags = [...new Set([...existing.tags, ...tags])]
+    existing.entities = mergeEntities(existing.entities ?? [], entities)
   } else {
-    entries.push({ ts: Date.now(), text, tags })
+    entries.push({ ts: Date.now(), text, tags, entities })
   }
+  const retained = entries.length > maxEntries ? entries.slice(-maxEntries) : entries
+  writeFileSync(file, `${retained.map(entry => JSON.stringify(entry)).join('\n')}\n`)
+  return retained.length
+}
+
+/**
+ * Replace the note whose exact (case-insensitive, trimmed) text is `targetText`
+ * with `replacement` (fresh timestamp). Used when the summarizer reports that a
+ * new fact refines an existing note. When no target matches, falls back to an
+ * upsert so a stale or mistyped reference degrades safely. Truncates to the
+ * newest `maxEntries`; returns the retained count.
+ */
+function replaceEntryByText(
+  file: string,
+  targetText: string,
+  replacement: { text: string; tags: string[]; entities: MemoryEntity[] },
+  maxEntries: number,
+): number {
+  mkdirSync(dirname(file), { recursive: true })
+  const key = targetText.trim().toLowerCase()
+  const entries = readEntries(file)
+  const index = entries.findIndex(entry => entry.text.trim().toLowerCase() === key)
+  if (index === -1) {
+    return upsertEntry(file, replacement.text, replacement.tags, replacement.entities, maxEntries)
+  }
+  entries[index] = { ts: Date.now(), text: replacement.text, tags: replacement.tags, entities: replacement.entities }
   const retained = entries.length > maxEntries ? entries.slice(-maxEntries) : entries
   writeFileSync(file, `${retained.map(entry => JSON.stringify(entry)).join('\n')}\n`)
   return retained.length
@@ -234,13 +300,22 @@ function summarizeTarget(
   return undefined
 }
 
-/** The summarizer's extraction directive, delivered as the system slot. */
-function memorySystemPrompt(maxNotes: number): string {
+/** The summarizer's consolidation directive, delivered as the system slot. */
+function memorySystemPrompt(maxNotes: number, maxEntitiesPerNote: number, existing: MemoryEntry[]): string {
+  const existingBlock = existing.length === 0
+    ? '(no existing notes)'
+    : existing.map((entry, index) => `${index + 1}. ${entry.text}`).join('\n')
   return [
-    'You extract durable cross-session memories from the latest turn of an AI agent conversation.',
-    'A memory is a compact, self-contained fact, decision, or user preference worth remembering across sessions. Skip routine chatter and transient state.',
-    `Output a JSON array of at most ${maxNotes} notes, each of the shape {"text": "...", "tags": ["..."]}.`,
-    '`text` is required and self-contained; `tags` are optional short labels. Output only the JSON array.',
+    'You maintain a cross-session memory of durable facts, decisions, and user preferences for an AI agent.',
+    'Consolidate the EXISTING notes (numbered below) with the latest conversation turn (the message that follows):',
+    '- If a new fact refines or extends an existing note (same subject), output ONE note whose "refines" is that note\'s 1-based index, and whose "text" is the combined, still-true fact.',
+    '- Otherwise output a standalone note (omit "refines").',
+    '- Preserve every still-true fact; never drop a fact that remains true.',
+    `- Optionally attach up to ${maxEntitiesPerNote} entities per note as "entities": [{"name": "client", "value": "ACME"}], where "name" is a short type label and "value" is the concrete value.`,
+    `Output a JSON array of at most ${maxNotes} notes: {"text": "...", "tags": ["..."], "entities": [...], "refines": <index>}. All fields except "text" are optional. Output only the JSON array.`,
+    '',
+    'EXISTING NOTES:',
+    existingBlock,
   ].join('\n')
 }
 
@@ -248,6 +323,9 @@ function memorySystemPrompt(maxNotes: number): string {
 interface SummarizedNote {
   text: string
   tags: string[]
+  entities: MemoryEntity[]
+  /** 1-based index into the consolidation window this note refines, when set. */
+  refines?: number
 }
 
 /**
@@ -283,7 +361,7 @@ function extractJsonArray(raw: string): string | undefined {
 }
 
 /** Parse the summarizer's JSON-array output defensively; anything malformed yields no notes. */
-function parseNotes(raw: string, maxNotes: number): SummarizedNote[] {
+function parseNotes(raw: string, maxNotes: number, maxEntitiesPerNote: number): SummarizedNote[] {
   const json = extractJsonArray(raw)
   if (json === undefined) return []
   let parsed: unknown
@@ -296,13 +374,17 @@ function parseNotes(raw: string, maxNotes: number): SummarizedNote[] {
   const notes: SummarizedNote[] = []
   for (const item of parsed.slice(0, maxNotes)) {
     if (typeof item !== 'object' || item === null) continue
-    const candidate = item as { text?: unknown; tags?: unknown }
+    const candidate = item as { text?: unknown; tags?: unknown; entities?: unknown; refines?: unknown }
     if (typeof candidate.text !== 'string' || candidate.text.trim().length === 0) continue
     const text = candidate.text.trim().slice(0, MAX_NOTE_CHARS)
     const tags = Array.isArray(candidate.tags)
       ? candidate.tags.filter((tag): tag is string => typeof tag === 'string').slice(0, 8)
       : []
-    notes.push({ text, tags })
+    const entities = sanitizeEntities(candidate.entities).slice(0, maxEntitiesPerNote)
+    const refines = typeof candidate.refines === 'number' && Number.isInteger(candidate.refines) && candidate.refines >= 1
+      ? candidate.refines
+      : undefined
+    notes.push({ text, tags, entities, ...refines === undefined ? {} : { refines } })
   }
   return notes
 }
@@ -329,11 +411,16 @@ async function summarizeTurn(
     return
   }
 
+  // Feed the most recent notes (oldest → newest) so the summarizer can refine an
+  // existing note by its 1-based index instead of duplicating a related fact.
+  const existing = readEntries(file)
+  const consolidationWindow = existing.slice(-(summarize.maxConsolidateNotes as number))
+
   const assembler = new BlockAssembler()
   const options: GenerateOptions = {
     provider: target.provider,
     model: target.model,
-    system: memorySystemPrompt(summarize.maxNotes as number),
+    system: memorySystemPrompt(summarize.maxNotes as number, summarize.maxEntitiesPerNote as number, consolidationWindow),
     messages: [
       createUserMessage({
         content: [{ type: 'text', text: transcript }],
@@ -354,11 +441,16 @@ async function summarizeTurn(
     .filter(block => block.type === 'text')
     .map(block => block.text)
     .join('')
-  // Merge-or-append each note: an exact match re-affirms the existing note
-  // (fresh timestamp + tag union) instead of duplicating it, so repeated turns
-  // on one topic keep the fact recent without growing the store.
-  for (const note of parseNotes(text, summarize.maxNotes as number)) {
-    upsertEntry(file, note.text, note.tags, maxEntries)
+  // Apply each note: a `refines` index replaces the referenced existing note
+  // (the summarizer's merged text); otherwise an exact match re-affirms the
+  // note in place (fresh timestamp, tag + entity union) or appends a new one.
+  for (const note of parseNotes(text, summarize.maxNotes as number, summarize.maxEntitiesPerNote as number)) {
+    const targetText = note.refines === undefined ? undefined : consolidationWindow[note.refines - 1]?.text
+    if (targetText !== undefined) {
+      replaceEntryByText(file, targetText, note, maxEntries)
+    } else {
+      upsertEntry(file, note.text, note.tags, note.entities, maxEntries)
+    }
   }
 }
 
@@ -386,6 +478,12 @@ export function apply(ctx: Context, config: Config): void {
     }
     if (!Number.isInteger(summarize.maxNotes) || (summarize.maxNotes as number) < 1) {
       throw new Error(`memory-context: invalid summarize.maxNotes ${summarize.maxNotes} — must be an integer >= 1`)
+    }
+    if (!Number.isInteger(summarize.maxConsolidateNotes) || (summarize.maxConsolidateNotes as number) < 1) {
+      throw new Error(`memory-context: invalid summarize.maxConsolidateNotes ${summarize.maxConsolidateNotes} — must be an integer >= 1`)
+    }
+    if (!Number.isInteger(summarize.maxEntitiesPerNote) || (summarize.maxEntitiesPerNote as number) < 1) {
+      throw new Error(`memory-context: invalid summarize.maxEntitiesPerNote ${summarize.maxEntitiesPerNote} — must be an integer >= 1`)
     }
   }
 
@@ -447,9 +545,9 @@ export function apply(ctx: Context, config: Config): void {
 
   ctx.tools.register(defineTool({
     name: 'memory_recall',
-    description: 'Search cross-session memory for notes whose text or tags contain a query substring.',
+    description: 'Search cross-session memory for notes whose text, tags, or entities contain a query substring.',
     parameters: {
-      query: { type: 'string', required: true, description: 'Substring matched against note text and tags (case-insensitive).' },
+      query: { type: 'string', required: true, description: 'Substring matched against note text, tags, and entity names/values (case-insensitive).' },
     },
     output: {
       schema: { type: 'array', items: { type: 'string' } },
@@ -460,7 +558,9 @@ export function apply(ctx: Context, config: Config): void {
     execute(args) {
       const query = args.query.toLowerCase()
       const matches = readEntries(file)
-        .filter(entry => entry.text.toLowerCase().includes(query) || entry.tags.some(tag => tag.toLowerCase().includes(query)))
+        .filter(entry => entry.text.toLowerCase().includes(query)
+          || entry.tags.some(tag => tag.toLowerCase().includes(query))
+          || (entry.entities ?? []).some(entity => entity.name.toLowerCase().includes(query) || entity.value.toLowerCase().includes(query)))
         .map(entry => entry.text)
       return Promise.resolve(matches)
     },

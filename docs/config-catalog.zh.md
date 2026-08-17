@@ -1379,7 +1379,8 @@ export interface ReconnectConfig {
 /**
  * Plugin config, validated by the same-named schemastery schema plus the
  * load-time checks in `apply` (a non-positive `maxInjectChars`, `maxEntries`,
- * `maxTranscriptChars`, or `maxNotes` throws at plugin load).
+ * `maxTranscriptChars`, `maxNotes`, `maxConsolidateNotes`, or
+ * `maxEntitiesPerNote` throws at plugin load).
  */
 export interface Config {
   /** Memory-store path; empty uses `<dsh home>/memory.jsonl`. */
@@ -1404,10 +1405,14 @@ export interface SummarizeConfig {
   maxTranscriptChars?: number
   /** Cap on notes extracted from one turn (default 5). */
   maxNotes?: number
+  /** Cap on existing notes fed to the summarizer for consolidation (default 20). */
+  maxConsolidateNotes?: number
+  /** Cap on entities extracted per note (default 5). */
+  maxEntitiesPerNote?: number
 }
 ```
 
-来源： [`packages/context/memory-context/src/index.ts:49`](../packages/context/memory-context/src/index.ts)
+来源： [`packages/context/memory-context/src/index.ts:54`](../packages/context/memory-context/src/index.ts)
 
 <a id="deepseek-aidsh-message-feedback"></a>
 
