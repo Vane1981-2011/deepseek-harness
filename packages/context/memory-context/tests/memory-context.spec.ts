@@ -104,6 +104,32 @@ describe('memory tools', () => {
     expect(recall.value).toEqual(['the client is a manufacturing group'])
   })
 
+  it('memory_remember persists entities and re-affirms an identical fact', async () => {
+    const ctx = await harness()
+    const file = join(root!, 'memory.jsonl')
+
+    await ctx.tools.execute({
+      signal: testToolSignal,
+      callId: CallId('c1'),
+      name: 'memory_remember',
+      arguments: { text: 'the client is a manufacturing group', entities: [{ name: 'client', value: 'ACME' }] },
+    })
+    // Re-remembering the same text must re-affirm (tag/entity union), not duplicate.
+    await ctx.tools.execute({
+      signal: testToolSignal,
+      callId: CallId('c2'),
+      name: 'memory_remember',
+      arguments: { text: 'the client is a manufacturing group', tags: ['client'], entities: [{ name: 'client', value: 'ACME' }, { name: 'industry', value: 'manufacturing' }] },
+    })
+
+    const line = JSON.parse((await readFile(file, 'utf8')).trim()) as { text: string; tags: string[]; entities: Array<{ name: string; value: string }> }
+    expect(line.tags).toEqual(['client'])
+    expect(line.entities).toEqual([
+      { name: 'client', value: 'ACME' },
+      { name: 'industry', value: 'manufacturing' },
+    ])
+  })
+
   it('memory_recall returns no matches for an absent query', async () => {
     const ctx = await harness()
     const recall = await ctx.tools.execute({

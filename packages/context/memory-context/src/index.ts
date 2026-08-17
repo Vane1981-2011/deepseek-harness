@@ -12,7 +12,7 @@
  * @module @deepseek-ai/dsh-memory-context
  */
 
-import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
 import z from '@deepseek-ai/schemastery'
@@ -97,6 +97,8 @@ interface MemoryEntry {
 const MAX_NOTE_CHARS = 500
 /** Hard cap on one entity name/value, in characters. */
 const MAX_ENTITY_CHARS = 100
+/** Hard cap on entities a single explicit `memory_remember` call may persist. */
+const MAX_TOOL_ENTITIES = 20
 
 /** Sanitize a raw `entities` value into validated name/value pairs; anything malformed yields nothing. */
 function sanitizeEntities(raw: unknown): MemoryEntity[] {
@@ -135,18 +137,6 @@ function readEntries(file: string): MemoryEntry[] {
     }
   }
   return entries
-}
-
-/** Append one note and truncate to the newest `maxEntries`; returns the retained count. */
-function appendEntry(file: string, text: string, tags: string[], maxEntries: number): number {
-  mkdirSync(dirname(file), { recursive: true })
-  appendFileSync(file, `${JSON.stringify({ ts: Date.now(), text, tags } satisfies MemoryEntry)}\n`)
-  const entries = readEntries(file)
-  if (entries.length > maxEntries) {
-    writeFileSync(file, `${entries.slice(-maxEntries).map(entry => JSON.stringify(entry)).join('\n')}\n`)
-    return maxEntries
-  }
-  return entries.length
 }
 
 /**
@@ -528,17 +518,30 @@ export function apply(ctx: Context, config: Config): void {
 
   ctx.tools.register(defineTool({
     name: 'memory_remember',
-    description: 'Persist a fact, preference, or decision to cross-session memory; it is re-injected as context at the start of later sessions.',
+    description: 'Persist a fact, preference, or decision to cross-session memory; it is re-injected as context at the start of later sessions. Remembering an identical fact re-affirms it instead of duplicating it.',
     parameters: {
       text: { type: 'string', required: true, description: 'A self-contained note to remember for future sessions.' },
       tags: { type: 'array', items: { type: 'string' }, description: 'Optional tags for later recall.' },
+      entities: {
+        type: 'array',
+        items: {
+          type: 'object',
+          properties: {
+            name: { type: 'string', required: true, description: 'Short type label (e.g. client, preference, tool, project).' },
+            value: { type: 'string', required: true, description: 'Concrete value (e.g. ACME manufacturing).' },
+          },
+          additionalProperties: false,
+        },
+        description: 'Optional structured facts extracted from the note, e.g. [{"name": "client", "value": "ACME"}].',
+      },
     },
     output: {
       schema: { type: 'string' },
       render: (_args, value) => [{ type: 'text', text: value }],
     },
     execute(args) {
-      const count = appendEntry(file, args.text, args.tags ?? [], maxEntries)
+      const entities = sanitizeEntities(args.entities).slice(0, MAX_TOOL_ENTITIES)
+      const count = upsertEntry(file, args.text, args.tags ?? [], entities, maxEntries)
       return Promise.resolve(`remembered (${count} note${count === 1 ? '' : 's'} retained)`)
     },
   }))

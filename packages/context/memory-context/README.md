@@ -28,7 +28,7 @@ Cross-session memory for the exclusive agent. On the first step of each session 
 ## Behavior
 
 - **Inject once per session** — the first step of the first turn reads the store and prepends the newest notes (bounded by `maxInjectChars`); later turns are silent. The flag is a `WeakMap<Agent, boolean>`.
-- **Append-only store** — `memory_remember` appends one JSONL line; exceeding `maxEntries` rewrites the file keeping the newest notes.
+- **Idempotent store** — `memory_remember` re-affirms an identical note (fresh timestamp, tag + entity union) instead of appending a duplicate; a new fact appends. Exceeding `maxEntries` rewrites the file keeping the newest notes.
 - **Substring recall** — `memory_recall` matches case-insensitively against note text, tags, and entity names/values.
 - **Post-turn consolidation (opt-in)** — with `summarize.enabled`, each completed turn's transcript is consolidated against the most recent `maxConsolidateNotes` notes: a fact that refines an existing note replaces it (LLM-judged), an exact match re-affirms it (fresh timestamp, tag + entity union), and a new fact appends. Entities (`{"name", "value"}`) are extracted per note for structured recall. A summarization failure is best-effort and never breaks the turn.
 
@@ -40,8 +40,9 @@ Cross-session memory for the exclusive agent. On the first step of each session 
 |---|---|---|
 | `text` | string (required) | A self-contained note to persist. |
 | `tags` | string[] | Optional tags for later recall. |
+| `entities` | `{name, value}[]` | Optional structured facts (e.g. `[{"name": "client", "value": "ACME"}]`) matched by `memory_recall`. |
 
-Returns `remembered (N notes retained)`.
+Returns `remembered (N notes retained)`. Remembering an identical fact re-affirms it rather than duplicating it.
 
 ### memory_recall
 

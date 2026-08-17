@@ -28,7 +28,7 @@
 ## 行为
 
 - **每次会话注入一次**——第一轮的第一步读取存储并前置最新笔记（受 `maxInjectChars` 约束）；后续轮次静默。标记是 `WeakMap<Agent, boolean>`。
-- **追加式存储**——`memory_remember` 追加一行 JSONL；超出 `maxEntries` 时重写文件保留最新笔记。
+- **幂等存储**——`memory_remember` 对相同笔记就地重申（刷新时间戳、合并标签与实体）而非重复追加；新事实则追加。超出 `maxEntries` 时重写文件保留最新笔记。
 - **子串召回**——`memory_recall` 对笔记文本、标签与实体名/值做大小写不敏感匹配。
 - **轮后合并（可选开启）**——设置 `summarize.enabled` 后，每个已完成轮次的转录与最近 `maxConsolidateNotes` 条笔记合并：细化了既有笔记的事实会替换它（LLM 判定）、精确匹配会就地重申（刷新时间戳、合并标签与实体）、新事实则追加。每条笔记抽取 `{"name", "value"}` 实体用于结构化召回。摘要失败是尽力而为，绝不打断轮次。
 
@@ -40,8 +40,9 @@
 |---|---|---|
 | `text` | string（必填） | 要持久化的自包含笔记。 |
 | `tags` | string[] | 供后续召回的可选标签。 |
+| `entities` | `{name, value}[]` | 可选结构化事实（如 `[{"name": "client", "value": "ACME"}]`），被 `memory_recall` 匹配。 |
 
-返回 `remembered (N notes retained)`。
+返回 `remembered (N notes retained)`。记住相同事实会就地重申而非重复。
 
 ### memory_recall
 
