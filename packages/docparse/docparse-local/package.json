@@ -43,6 +43,7 @@
     "@types/node": "^22.20.0"
   },
   "dependencies": {
+    "csv-parse": "^7.0.2",
     "markdown-it": "^15.0.0"
   }
 }
