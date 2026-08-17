@@ -9,13 +9,14 @@
 | 键 | 默认值 | 含义 |
 |---|---|---|
 | `backend` | `ollama` | 传输方式：`ollama`（原生 `/api/generate`）或 `openai`（OpenAI 兼容 `/chat/completions`）。 |
-| `baseURL` | `''` | 端点基址；为空时用后端默认值（`http://localhost:11434` 或 `http://localhost:9091/v1`）。 |
+| `baseURL` | `''` | 端点基址；为空时用后端默认值（`http://localhost:11434` 或 `http://localhost:11434/v1`）。 |
 | `model` | `llama3.2-vision:11b` | 线上模型 id。 |
 | `timeoutMs` | `30000` | 单次调用截止时间；同时是工具的协作式 `timeoutMs`。 |
 | `apiKey` | `''` | `openai` 后端的 bearer token；为空则不发送 Authorization 头。 |
 | `maxImageBytes` | `10485760` | 单张图片的字节上限（10 MiB）。 |
+| `maxOutputChars` | `4000` | 单条描述的字符上限。 |
 
-未知的 `backend`、空的 `model`、或非正的 `timeoutMs`/`maxImageBytes` 会在插件加载时快速失败。
+未知的 `backend`、空的 `model`、或非正的 `timeoutMs`/`maxImageBytes`/`maxOutputChars` 会在插件加载时快速失败。
 
 ```yaml
 - id: tool-vision

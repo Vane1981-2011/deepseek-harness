@@ -30,14 +30,16 @@ export const inject = ['tools']
 
 /** Default native-Ollama base URL. */
 export const DEFAULT_OLLAMA_BASE_URL = 'http://localhost:11434'
-/** Default OpenAI-compatible vision-proxy base URL. */
-export const DEFAULT_OPENAI_BASE_URL = 'http://localhost:9091/v1'
+/** Default OpenAI-compatible base: Ollama's local `/v1` chat-completions facade. */
+export const DEFAULT_OPENAI_BASE_URL = 'http://localhost:11434/v1'
 /** Default vision model (a local Llama 3.2 Vision, also served by Ollama's OpenAI-compatible endpoint). */
 export const DEFAULT_MODEL = 'llama3.2-vision:11b'
 /** Default per-call deadline (ms). */
 export const DEFAULT_TIMEOUT_MS = 30_000
 /** Default image byte cap (10 MiB). */
 export const DEFAULT_MAX_IMAGE_BYTES = 10_485_760
+/** Default cap on one description's characters. */
+export const DEFAULT_MAX_OUTPUT_CHARS = 4000
 
 /**
  * Plugin config, validated by the same-named schemastery schema plus the
@@ -45,9 +47,9 @@ export const DEFAULT_MAX_IMAGE_BYTES = 10_485_760
  * `timeoutMs`/`maxImageBytes` throws at plugin load).
  */
 export interface Config {
-  /** Backend transport: `ollama` (native `/api/generate`) or `openai` (OpenAI-compatible proxy). Default `ollama`. */
+  /** Backend transport: `ollama` (native `/api/generate`) or `openai` (OpenAI-compatible `/chat/completions`). Default `ollama`. */
   backend?: 'ollama' | 'openai'
-  /** Endpoint base; empty uses the backend's default (`http://localhost:11434` or `http://localhost:9091/v1`). */
+  /** Endpoint base; empty uses the backend's default (`http://localhost:11434` or `http://localhost:11434/v1`). */
   baseURL?: string
   /** Wire model id (default `llama3.2-vision:11b`). */
   model?: string
@@ -57,6 +59,8 @@ export interface Config {
   apiKey?: string
   /** Cap on one image's bytes (default 10 MiB). */
   maxImageBytes?: number
+  /** Cap on one description's characters (default 4000). */
+  maxOutputChars?: number
 }
 
 export const Config: z<Config> = z.object({
@@ -66,6 +70,7 @@ export const Config: z<Config> = z.object({
   timeoutMs: z.number().default(DEFAULT_TIMEOUT_MS),
   apiKey: z.string().default(''),
   maxImageBytes: z.number().default(DEFAULT_MAX_IMAGE_BYTES),
+  maxOutputChars: z.number().default(DEFAULT_MAX_OUTPUT_CHARS),
 })
 
 /** Complete config after schemastery fills every default. */
@@ -159,6 +164,9 @@ export function apply(ctx: Context, config: Config): void {
   if (!Number.isInteger(resolved.maxImageBytes) || resolved.maxImageBytes < 1) {
     throw new Error(`tool-vision: maxImageBytes must be a positive integer, got ${resolved.maxImageBytes}`)
   }
+  if (!Number.isInteger(resolved.maxOutputChars) || resolved.maxOutputChars < 1) {
+    throw new Error(`tool-vision: maxOutputChars must be a positive integer, got ${resolved.maxOutputChars}`)
+  }
   const backend = resolveBackend(resolved)
 
   ctx.tools.register(defineTool({
@@ -180,6 +188,7 @@ export function apply(ctx: Context, config: Config): void {
       render: (_args, value) => [{ type: 'text', text: value }],
     },
     timeoutMs: resolved.timeoutMs,
+    isConcurrencySafe: () => true,
     async execute(args, exec) {
       const { image, prompt } = args
       const signal = AbortSignal.any([exec.signal, AbortSignal.timeout(resolved.timeoutMs)])
@@ -189,7 +198,7 @@ export function apply(ctx: Context, config: Config): void {
         ...prompt === undefined ? {} : { prompt },
         ...source.mimeType === undefined ? {} : { mimeType: source.mimeType },
       }, signal)
-      return result.text
+      return result.text.slice(0, resolved.maxOutputChars)
     },
   }))
 }

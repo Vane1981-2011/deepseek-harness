@@ -9,13 +9,14 @@ The model-facing `vision_describe` tool: read an image (a local file path, an ht
 | Key | Default | Meaning |
 |---|---|---|
 | `backend` | `ollama` | Transport: `ollama` (native `/api/generate`) or `openai` (OpenAI-compatible `/chat/completions`). |
-| `baseURL` | `''` | Endpoint base; empty uses the backend's default (`http://localhost:11434` or `http://localhost:9091/v1`). |
+| `baseURL` | `''` | Endpoint base; empty uses the backend's default (`http://localhost:11434` or `http://localhost:11434/v1`). |
 | `model` | `llama3.2-vision:11b` | Wire model id. |
 | `timeoutMs` | `30000` | Per-call deadline; also the tool's cooperative `timeoutMs`. |
 | `apiKey` | `''` | Bearer token for the `openai` backend; empty sends no Authorization header. |
 | `maxImageBytes` | `10485760` | Cap on one image's bytes (10 MiB). |
+| `maxOutputChars` | `4000` | Cap on one description's characters. |
 
-An unknown `backend`, empty `model`, or non-positive `timeoutMs`/`maxImageBytes` fails loud at plugin load.
+An unknown `backend`, empty `model`, or non-positive `timeoutMs`/`maxImageBytes`/`maxOutputChars` fails loud at plugin load.
 
 ```yaml
 - id: tool-vision

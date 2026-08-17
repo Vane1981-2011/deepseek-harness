@@ -2894,9 +2894,9 @@ Requires: `tools`
  * `timeoutMs`/`maxImageBytes` throws at plugin load).
  */
 export interface Config {
-  /** Backend transport: `ollama` (native `/api/generate`) or `openai` (OpenAI-compatible proxy). Default `ollama`. */
+  /** Backend transport: `ollama` (native `/api/generate`) or `openai` (OpenAI-compatible `/chat/completions`). Default `ollama`. */
   backend?: 'ollama' | 'openai'
-  /** Endpoint base; empty uses the backend's default (`http://localhost:11434` or `http://localhost:9091/v1`). */
+  /** Endpoint base; empty uses the backend's default (`http://localhost:11434` or `http://localhost:11434/v1`). */
   baseURL?: string
   /** Wire model id (default `llama3.2-vision:11b`). */
   model?: string
@@ -2906,10 +2906,12 @@ export interface Config {
   apiKey?: string
   /** Cap on one image's bytes (default 10 MiB). */
   maxImageBytes?: number
+  /** Cap on one description's characters (default 4000). */
+  maxOutputChars?: number
 }
 ```
 
-Source: [`packages/vision/tool-vision/src/index.ts:47`](../packages/vision/tool-vision/src/index.ts)
+Source: [`packages/vision/tool-vision/src/index.ts:49`](../packages/vision/tool-vision/src/index.ts)
 
 <a id="deepseek-aidsh-tool-web"></a>
 

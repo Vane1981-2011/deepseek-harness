@@ -108,6 +108,14 @@ describe('vision_describe tool', () => {
     const text = result.content.map(block => block.type === 'text' ? block.text : '').join('')
     expect(text).toContain(`ollama pull ${ToolVision.DEFAULT_MODEL}`)
   })
+
+  it('caps the description to maxOutputChars', async () => {
+    const { ctx } = await harness({ maxOutputChars: 100 }, [{ body: { response: 'x'.repeat(5000) } }])
+    const result = await describeImage(ctx, `data:image/png;base64,${Buffer.from('x').toString('base64')}`)
+
+    expect(result.isError).toBe(false)
+    expect(result.value).toHaveLength(100)
+  })
 })
 
 describe('config validation fails loud', () => {
@@ -116,6 +124,7 @@ describe('config validation fails loud', () => {
     [{ model: '   ' }, /model/],
     [{ timeoutMs: 0 }, /timeoutMs/],
     [{ maxImageBytes: 0 }, /maxImageBytes/],
+    [{ maxOutputChars: 0 }, /maxOutputChars/],
   ])('rejects invalid config %#', async (config, message) => {
     const ctx = new Context()
     await ctx.plugin(SystemPrompt, {})
