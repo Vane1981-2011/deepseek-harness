@@ -272,6 +272,7 @@
         "./packages/mcp/*/src",
         "./packages/identity/*/src",
         "./packages/vision/*/src",
+        "./packages/docparse/*/src",
         "./packages/test-support/*/src",
         "./packages/host/*/src",
         "./packages/client/*/src"
