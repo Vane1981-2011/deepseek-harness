@@ -2,5 +2,5 @@
 # side as of the last confirmed-consistent state. Both languages carry equal authority;
 # after editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write packages/bundle/zhixi/README.md
-README.md: a2d71ad4b5bfb84ea1f2012837b39358e25a9fc0
-README.zh.md: 00dc1c8d2cad7b8bce9f90c1d3b70b7a4e452266
+README.md: f5db0d1020cb34698228ed9c505c95941f448901
+README.zh.md: 92fc0e51262333b26313cb279507898463c198d1

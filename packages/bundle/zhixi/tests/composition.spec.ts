@@ -52,13 +52,16 @@ describe('zhixi bundle composition', () => {
     expect(rows.get('tools')).toMatchObject({ config: { mode: 'code' } })
   })
 
-  it('mounts the local toolchain context, cross-session memory, vision, and the headless one-shot runner', () => {
+  it('mounts the Python code runtime and the headless one-shot runner, leaving the shared capabilities to the global patch', () => {
     const rows = rowsById()
-    expect(rows.get('toolchain-context')).toMatchObject({ name: '@deepseek-ai/dsh-toolchain-context' })
-    expect(rows.get('memory-context')).toMatchObject({ name: '@deepseek-ai/dsh-memory-context' })
-    expect(rows.get('tool-vision')).toMatchObject({ name: '@deepseek-ai/dsh-tool-vision' })
     expect(rows.get('headless-startup')).toMatchObject({ name: '@deepseek-ai/dsh-headless/startup' })
     expect(rows.get('headless-runner')).toMatchObject({ name: '@deepseek-ai/dsh-headless', inject: ['headlessStartup'] })
+    // Memory, toolchain context, and vision are the shared 智析 capabilities
+    // supplied by global.cordis.yml, not this one-shot patch — inserting them
+    // here would duplicate the home patch's rows when both apply.
+    expect(rows.get('memory-context')).toBeUndefined()
+    expect(rows.get('toolchain-context')).toBeUndefined()
+    expect(rows.get('tool-vision')).toBeUndefined()
   })
 
   it('sets the 智析 (standard) persona over the base deployment persona', () => {

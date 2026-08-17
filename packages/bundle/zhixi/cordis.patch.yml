@@ -1,7 +1,10 @@
 # The dsh-zhixi bundle patch: the 智析 one-shot Python-Code-Mode profile over
 # dsh-base. It reuses the headless one-shot runner and startup, swaps the code
-# runtime to Python, mounts the local-toolchain context, and sets the 智析
-# persona. The profile templates register it as `dsh --profile zhixi`.
+# runtime to Python, and sets the 智析 persona. The shared 智析 capabilities
+# (cross-session memory, local toolchain context, local vision) live in
+# `global.cordis.yml` — the home-level patch applied over EVERY profile — so a
+# `dsh --profile zhixi` boot that also loads `$DSH_HOME/cordis.patch.yml` does
+# not insert those rows twice.
 
 - id: system-prompt
   config:
@@ -47,23 +50,6 @@
         # exceed the 60s default; a longer ceiling keeps multi-call analysis
         # from timing out (fast programs still finish in well under it).
         timeoutMs: 180000
-
-    - id: toolchain-context
-      name: '@deepseek-ai/dsh-toolchain-context'
-
-    # Cross-session memory: re-inject prior notes at session start, persist
-    # new ones with memory_remember / memory_recall, and auto-extract durable
-    # memories after each completed turn (no manual memory_remember needed).
-    - id: memory-context
-      name: '@deepseek-ai/dsh-memory-context'
-      config:
-        summarize:
-          enabled: true
-
-    # Vision: read an image (path / URL / data URI) into a description from the
-    # local Ollama vision model, so the model can see charts and screenshots.
-    - id: tool-vision
-      name: '@deepseek-ai/dsh-tool-vision'
 
     - id: headless-startup
       name: '@deepseek-ai/dsh-headless/startup'
