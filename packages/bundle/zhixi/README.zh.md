@@ -2,7 +2,7 @@
 
 [English](README.md) | 中文
 
-dsh 的智析一次性 bundle。[`cordis.patch.yml`](cordis.patch.yml) 直接叠加在 [`dsh-base`](../base/README.md) 之上：它提供智析 persona、启用 Python Code Mode（`tools.mode: code`）、禁用 HMR、把 Python 代码运行时与本地工具链上下文挂载为核心能力，并插入复用的 [`dsh-headless`](../headless/README.md) 的 `headless-startup` + `headless-runner` 对（runner 的 `{task}` 从注入的 `headlessStartup` 提供方解析）。它不挂载任何 Host、HTTP 服务器、Web 运行时或浏览器插件。
+dsh 的智析一次性 bundle。[`cordis.patch.yml`](cordis.patch.yml) 直接叠加在 [`dsh-base`](../base/README.md) 之上：它提供智析 persona、启用 Python Code Mode（`tools.mode: code`）、禁用 HMR、把 Python 代码运行时、本地工具链上下文、跨会话记忆与本地视觉工具挂载为核心能力，并插入复用的 [`dsh-headless`](../headless/README.md) 的 `headless-startup` + `headless-runner` 对（runner 的 `{task}` 从注入的 `headlessStartup` 提供方解析）。它不挂载任何 Host、HTTP 服务器、Web 运行时或浏览器插件。
 
 智析 persona 把 Agent 定位为以财务投资与战略决策为核心、以代码工程为手脚、以第一性推理为大脑的全栈分析智体。它点明从本地 122 项技能提炼的五大能力域（财务投资、战略决策、深度推理、代码工程、内容交付）与五条工作铁律（先验证再下结论、安全质量自审、第一性原理、口径归一、本地优先）——而非技能清单本身，具体技能由 `skill` 工具按需加载。
 
@@ -22,7 +22,7 @@ dsh 的智析一次性 bundle。[`cordis.patch.yml`](cordis.patch.yml) 直接叠
 
 ## 全局 home 补丁（所有 surface）
 
-[`global.cordis.yml`](global.cordis.yml) 让**每一个** dsh surface——Web 界面、`headless` 以及未来的 profile——都以智析身份启动，并带跨会话记忆与本地工具链感知。安装为 home 级补丁层：
+[`global.cordis.yml`](global.cordis.yml) 让**每一个** dsh surface——Web 界面、`headless` 以及未来的 profile——都以智析身份启动，并带跨会话记忆、本地工具链感知与本地视觉。安装为 home 级补丁层：
 
 ```sh
 cp global.cordis.yml "$DSH_HOME/cordis.patch.yml"

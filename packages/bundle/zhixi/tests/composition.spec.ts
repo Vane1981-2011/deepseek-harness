@@ -52,10 +52,11 @@ describe('zhixi bundle composition', () => {
     expect(rows.get('tools')).toMatchObject({ config: { mode: 'code' } })
   })
 
-  it('mounts the local toolchain context, cross-session memory, and the headless one-shot runner', () => {
+  it('mounts the local toolchain context, cross-session memory, vision, and the headless one-shot runner', () => {
     const rows = rowsById()
     expect(rows.get('toolchain-context')).toMatchObject({ name: '@deepseek-ai/dsh-toolchain-context' })
     expect(rows.get('memory-context')).toMatchObject({ name: '@deepseek-ai/dsh-memory-context' })
+    expect(rows.get('tool-vision')).toMatchObject({ name: '@deepseek-ai/dsh-tool-vision' })
     expect(rows.get('headless-startup')).toMatchObject({ name: '@deepseek-ai/dsh-headless/startup' })
     expect(rows.get('headless-runner')).toMatchObject({ name: '@deepseek-ai/dsh-headless', inject: ['headlessStartup'] })
   })
@@ -90,12 +91,13 @@ describe('zhixi bundle composition', () => {
     expect(rowsById([ptcPatch]).get('llm-deepseek')).toMatchObject({ config: { reasoningEffort: 'max' } })
   })
 
-  it('the global home patch adds the persona, memory, and toolchain without a Python runtime', () => {
+  it('the global home patch adds the persona, memory, vision, and toolchain without a Python runtime', () => {
     const rows = rowsByIdGlobal()
     const text = (rows.get('system-prompt')?.config as { persona?: string } | undefined)?.persona
     expect(text).toContain('智析')
     expect(rows.get('memory-context')).toMatchObject({ name: '@deepseek-ai/dsh-memory-context' })
     expect(rows.get('toolchain-context')).toMatchObject({ name: '@deepseek-ai/dsh-toolchain-context' })
+    expect(rows.get('tool-vision')).toMatchObject({ name: '@deepseek-ai/dsh-tool-vision' })
     // The global patch leaves the code-execution seam untouched (no Python), so
     // the Web surface's TypeScript runtime is not displaced.
     expect(rows.get('code-runtime')).toBeUndefined()

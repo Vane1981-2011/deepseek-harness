@@ -42,3 +42,8 @@
 
     - id: toolchain-context
       name: '@deepseek-ai/dsh-toolchain-context'
+
+    # Vision: read an image (path / URL / data URI) into a description from the
+    # local Ollama vision model, so the model can see charts and screenshots.
+    - id: tool-vision
+      name: '@deepseek-ai/dsh-tool-vision'

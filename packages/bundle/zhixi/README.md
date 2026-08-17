@@ -2,7 +2,7 @@
 
 English | [中文](README.zh.md)
 
-The dsh 智析 one-shot bundle. [`cordis.patch.yml`](cordis.patch.yml) rides directly over [`dsh-base`](../base/README.md): it supplies the 智析 persona, enables Python Code Mode (`tools.mode: code`), disables HMR, mounts the Python code runtime and the local-toolchain context as core capabilities, and inserts the reused [`dsh-headless`](../headless/README.md) `headless-startup` + `headless-runner` pair (the runner's `{task}` resolves from the injected `headlessStartup` provider). It mounts no Host, HTTP server, Web runtime, or browser plugin.
+The dsh 智析 one-shot bundle. [`cordis.patch.yml`](cordis.patch.yml) rides directly over [`dsh-base`](../base/README.md): it supplies the 智析 persona, enables Python Code Mode (`tools.mode: code`), disables HMR, mounts the Python code runtime, the local-toolchain context, cross-session memory, and the local-vision tool as core capabilities, and inserts the reused [`dsh-headless`](../headless/README.md) `headless-startup` + `headless-runner` pair (the runner's `{task}` resolves from the injected `headlessStartup` provider). It mounts no Host, HTTP server, Web runtime, or browser plugin.
 
 The 智析 persona positions the agent as a full-stack analysis intellect centered on financial investment and strategic decision-making, with code engineering as its hands and first-principles reasoning as its brain. It names the five capability domains distilled from the 122 local skills (financial investment, strategic decision, deep reasoning, code engineering, content delivery) and five working laws (verify-before-conclude, security/quality self-review, first principles, unit/caliber normalization, local-first) — not the skill list itself, which the `skill` tool loads on demand.
 
@@ -22,7 +22,7 @@ The standard persona also self-routes its execution posture by task type — 严
 
 ## Global home patch (all surfaces)
 
-[`global.cordis.yml`](global.cordis.yml) auto-adapts EVERY dsh surface — the Web GUI, `headless`, and future profiles — to start as 智析 with cross-session memory and local toolchain awareness. Install it as the home-level patch layer:
+[`global.cordis.yml`](global.cordis.yml) auto-adapts EVERY dsh surface — the Web GUI, `headless`, and future profiles — to start as 智析 with cross-session memory, local toolchain awareness, and local vision. Install it as the home-level patch layer:
 
 ```sh
 cp global.cordis.yml "$DSH_HOME/cordis.patch.yml"

@@ -60,6 +60,11 @@
         summarize:
           enabled: true
 
+    # Vision: read an image (path / URL / data URI) into a description from the
+    # local Ollama vision model, so the model can see charts and screenshots.
+    - id: tool-vision
+      name: '@deepseek-ai/dsh-tool-vision'
+
     - id: headless-startup
       name: '@deepseek-ai/dsh-headless/startup'
 

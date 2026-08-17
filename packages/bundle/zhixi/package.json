@@ -48,6 +48,7 @@
     "@deepseek-ai/dsh-code-runtime-python": "workspace:^",
     "@deepseek-ai/dsh-headless": "workspace:^",
     "@deepseek-ai/dsh-memory-context": "workspace:^",
+    "@deepseek-ai/dsh-tool-vision": "workspace:^",
     "@deepseek-ai/dsh-toolchain-context": "workspace:^"
   },
   "peerDependencies": {
