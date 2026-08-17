@@ -38,6 +38,9 @@ export async function* parseXml(path: string, signal?: AbortSignal): AsyncIterab
     flush()
     stack.pop()
   })
+  parser.on('error', (err) => {
+    throw new DocumentParseError(`malformed XML in ${path}`, 'malformed-document', err)
+  })
 
   try {
     for await (const chunk of createReadStream(path, { encoding: 'utf8', signal })) {

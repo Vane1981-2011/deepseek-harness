@@ -1,5 +1,8 @@
+import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { ParseEvent } from '@deepseek-ai/dsh-docparse'
 import { parseXml } from '../src/parsers/xml.ts'
 
@@ -10,6 +13,19 @@ async function collect(path: string, signal?: AbortSignal): Promise<ParseEvent[]
   for await (const event of parseXml(path, signal)) events.push(event)
   return events
 }
+
+let tmpDir = ''
+let malformed = ''
+
+beforeAll(async () => {
+  tmpDir = await mkdtemp(join(tmpdir(), 'docparse-xml-'))
+  malformed = join(tmpDir, 'malformed.xml')
+  await writeFile(malformed, '<root><section>x</root>')
+})
+
+afterAll(async () => {
+  await rm(tmpDir, { recursive: true, force: true })
+})
 
 describe('parseXml', () => {
   it('streams metadata, an element-path outline, then paragraph blocks in document order', async () => {
@@ -41,5 +57,9 @@ describe('parseXml', () => {
     const controller = new AbortController()
     controller.abort()
     await expect(collect(fixture, controller.signal)).rejects.toMatchObject({ code: 'cancelled' })
+  })
+
+  it('rejects malformed XML with code malformed-document', async () => {
+    await expect(collect(malformed)).rejects.toMatchObject({ code: 'malformed-document' })
   })
 })
