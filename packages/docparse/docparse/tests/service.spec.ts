@@ -49,6 +49,20 @@ describe('DocumentParseService', () => {
     })
   })
 
+  it('removes a format contributed by a plugin fiber when that fiber is disposed (HMR safety)', async () => {
+    const ctx = new Context()
+    const svc = new DocumentParseService(ctx, { maxBlocks: 2, maxBlockChars: 40, maxFiles: 10, maxFileBytes: 64, maxInflatedBytes: 128 })
+    expect(ctx.docparse.formats()).toEqual([])
+    const fiber = await ctx.plugin({
+      apply(childCtx) {
+        childCtx.docparse.registerFormat(textFormat('text', []))
+      },
+    })
+    expect(svc.formats()).toEqual(['text'])
+    await fiber.dispose()
+    expect(svc.formats()).toEqual([])
+  })
+
   it('rejects a registration whose extension collides with another format', async () => {
     await withService(async (_ctx, svc) => {
       svc.registerFormat(textFormat('text', []))
