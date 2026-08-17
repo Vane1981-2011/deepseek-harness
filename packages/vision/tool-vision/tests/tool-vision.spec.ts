@@ -99,6 +99,15 @@ describe('vision_describe tool', () => {
 
     expect(result.isError).toBe(true)
   })
+
+  it('suggests ollama pull when the model is not found', async () => {
+    const { ctx } = await harness({}, [{ status: 404, body: { error: "model 'minicpm-v:8b' not found" } }])
+    const result = await describeImage(ctx, `data:image/png;base64,${Buffer.from('x').toString('base64')}`)
+
+    expect(result.isError).toBe(true)
+    const text = result.content.map(block => block.type === 'text' ? block.text : '').join('')
+    expect(text).toContain('ollama pull minicpm-v:8b')
+  })
 })
 
 describe('config validation fails loud', () => {

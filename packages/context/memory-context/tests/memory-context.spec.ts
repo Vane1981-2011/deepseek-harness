@@ -151,6 +151,43 @@ describe('post-turn summarizer', () => {
     expect(adapter.requests).toHaveLength(2)
     const line = JSON.parse(await readFile(file, 'utf8')) as { text: string; tags: string[] }
     expect(line).toMatchObject({ text: 'user prefers DuPont-first analysis', tags: ['preference'] })
+    // The summarizer is a cheap extraction, not a full-reasoning conversation.
+    expect(adapter.requests[1]!.purpose).toBe('memory')
+  })
+
+  it('parses a markdown-fenced JSON array', async () => {
+    const ctx = await harness({ summarize: { enabled: true } })
+    const file = join(root!, 'memory.jsonl')
+
+    const adapter = new MockAdapter([
+      textResponse('done'),
+      textResponse('```json\n[{"text": "fenced note", "tags": ["x"]}]\n```'),
+    ])
+    ctx.llm.registerAdapter(['mock'], adapter)
+    const agent = ctx.agentLoop.create(SessionId('a1'), { provider: 'mock', model: 'mock' })
+    agent.followup(createUserMessage({ content: [{ type: 'text', text: 'go' }], source: { kind: 'user' } }))
+    await waitForIdle(ctx, agent)
+
+    const line = JSON.parse(await readFile(file, 'utf8')) as { text: string }
+    expect(line.text).toBe('fenced note')
+  })
+
+  it('does not re-persist a note whose text already exists', async () => {
+    const ctx = await harness({ summarize: { enabled: true } })
+    const file = join(root!, 'memory.jsonl')
+    await writeFile(file, `${JSON.stringify({ ts: 1, text: 'user prefers DuPont-first analysis', tags: [] })}\n`)
+
+    const adapter = new MockAdapter([
+      textResponse('done'),
+      textResponse('[{"text": "user prefers DuPont-first analysis"}]'),
+    ])
+    ctx.llm.registerAdapter(['mock'], adapter)
+    const agent = ctx.agentLoop.create(SessionId('a1'), { provider: 'mock', model: 'mock' })
+    agent.followup(createUserMessage({ content: [{ type: 'text', text: 'go' }], source: { kind: 'user' } }))
+    await waitForIdle(ctx, agent)
+
+    const lines = (await readFile(file, 'utf8')).trim().split('\n')
+    expect(lines).toHaveLength(1)
   })
 
   it('appends nothing when the summarizer output is not a JSON array', async () => {

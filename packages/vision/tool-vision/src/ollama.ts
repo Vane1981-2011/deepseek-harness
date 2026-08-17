@@ -65,10 +65,13 @@ export class OllamaVisionBackend implements VisionBackend {
       throw new VisionError(`Ollama vision returned a non-JSON response (HTTP ${response.status})`, 'VISION_BACKEND', { cause: error })
     }
     if (!response.ok || typeof data.error === 'string') {
-      throw new VisionError(
-        typeof data.error === 'string' && data.error.length > 0 ? data.error : `Ollama vision failed (HTTP ${response.status})`,
-        'VISION_BACKEND',
-      )
+      const message = typeof data.error === 'string' && data.error.length > 0
+        ? data.error
+        : `Ollama vision failed (HTTP ${response.status})`
+      // A missing model is the one failure with an obvious, user-runnable fix;
+      // name it directly instead of forcing the reader to infer `ollama pull`.
+      const hint = /not found/i.test(message) ? `; run \`ollama pull ${this.options.model}\`` : ''
+      throw new VisionError(`${message}${hint}`, 'VISION_BACKEND')
     }
     const text = (data.response ?? '').trim()
     if (text === '') {

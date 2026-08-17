@@ -493,9 +493,11 @@ interface GenerateOptions {
   /**
    * Provider-neutral classification for an auxiliary model call. Adapters may
    * map the purpose to model-hidden transport metadata or purpose-specific
-   * generation policy. Ordinary conversation requests leave it unset.
+   * generation policy. Ordinary conversation requests leave it unset. The
+   * `memory` purpose marks a post-turn memory-extraction call, which adapters
+   * treat like a cheap extraction rather than a full-reasoning conversation.
    */
-  purpose?: 'compaction' | 'session-title'
+  purpose?: 'compaction' | 'session-title' | 'memory'
 }
 ```
 

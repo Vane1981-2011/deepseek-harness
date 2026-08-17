@@ -14,7 +14,7 @@ Status: implemented
 
 - **钩子**——开启时，`ctx.on('agent/turn-stopping', …)` 监听器在每个已完成轮次运行（该钩子只为正常结束的轮次触发，绝不因中止/错误轮次触发）。
 - **转录**——监听器自该轮的 `turn/start` 起抽取模型可见表面（用户、助手与工具结果文本），跳过本插件自己的注入快照以免记忆被重复摘要，并受 `maxTranscriptChars` 约束。
-- **调用**——一次 `ctx.llm.stream()`，抽取指令作为系统槽、转录作为用户消息，路由到显式 `provider`/`model`，否则用 Agent 的路由头，再否则用 Agent 选项。输出上限 `1024`；`purpose` 字段保持未设置（封闭联合只命名 `compaction`/`session-title`，记忆辅助调用无需适配器专属生成策略）。
+- **调用**——一次 `ctx.llm.stream()`，抽取指令作为系统槽、转录作为用户消息，路由到显式 `provider`/`model`，否则用 Agent 的路由头，再否则用 Agent 选项。输出上限 `1024`；`purpose: 'memory'` 将其标记为廉价抽取，DeepSeek 适配器据此映射为 `thinking: disabled`（不在 JSON 抽取上烧全量推理）。
 - **解析**——把补全解析为 `{"text", "tags"}` 的 JSON 数组（防御式：定位首个 `[`/末个 `]`、`JSON.parse`、逐项校验、`text` 限 500 字符、`tags` 限 8 个）；每条笔记经现有 `appendEntry` 追加，因此 `maxEntries` 截断仍然生效。
 - **尽力而为**——转录为空、路由缺失、非 `stop` 结束或解析失败都不追加任何内容并记录警告；监听器绝不向轮次抛错。
 

@@ -250,6 +250,19 @@ describe('serializeRequest', () => {
     expect(wire.reasoning_effort).toBeUndefined()
   })
 
+  it('disables thinking for memory-extraction requests', () => {
+    const wire = serializeRequest(
+      request({
+        messages: history,
+        purpose: 'memory',
+        reasoningEffort: ReasoningEffortId('high'),
+      }),
+      { thinking: 'enabled', reasoningEffort: 'high' },
+    )
+    expect(wire.thinking).toEqual({ type: 'disabled' })
+    expect(wire.reasoning_effort).toBeUndefined()
+  })
+
   it('omits thinking fields when unset (provider default applies)', () => {
     const wire = serializeRequest(request({ messages: history }))
     expect(wire.thinking).toBeUndefined()

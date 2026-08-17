@@ -461,6 +461,16 @@
         "tests/**/*.ts"
       ]
     },
+    "packages/vision/tool-vision": {
+      "entry": [
+        "tests/**/*.spec.ts",
+        "tests/**/*.e2e.ts"
+      ],
+      "project": [
+        "src/**/*.ts",
+        "tests/**/*.ts"
+      ]
+    },
     "packages/code-runtime/code-runtime-worker-thread": {
       "entry": [
         "tests/**/*.spec.ts",

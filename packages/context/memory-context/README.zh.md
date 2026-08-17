@@ -81,7 +81,7 @@ Cross-session memory (recent notes):
 
 #### Token 影响
 
-每个已完成轮次：受 `summarize.maxTranscriptChars` 约束的转录，加上固定指令与 `1024` token 的输出上限。
+每个已完成轮次：受 `summarize.maxTranscriptChars` 约束的转录，加上固定指令与 `1024` token 的输出上限。调用携带 `purpose: 'memory'`，DeepSeek 适配器据此映射为 `thinking: disabled`，因此抽取不烧全量推理 token；与保留存储大小写不敏感匹配的重复笔记会被跳过。
 
 #### KV Cache 影响
 

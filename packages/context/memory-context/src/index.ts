@@ -227,14 +227,45 @@ interface SummarizedNote {
   tags: string[]
 }
 
+/**
+ * Locate the JSON array in a completion that may carry markdown fences or
+ * surrounding prose. A fenced ```json block is preferred; otherwise the first
+ * balanced `[...]` (skipping `]` inside string literals) is returned. Returns
+ * `undefined` when no balanced array is present.
+ */
+function extractJsonArray(raw: string): string | undefined {
+  const fence = raw.match(/```(?:json)?\s*([\s\S]*?)```/)
+  const candidate = fence !== null ? (fence[1] ?? '') : raw
+  const start = candidate.indexOf('[')
+  if (start === -1) return undefined
+  let depth = 0
+  let inString = false
+  let escaped = false
+  for (let index = start; index < candidate.length; index += 1) {
+    const char = candidate.charAt(index)
+    if (inString) {
+      if (escaped) { escaped = false; continue }
+      if (char === '\\') { escaped = true; continue }
+      if (char === '"') { inString = false; continue }
+      continue
+    }
+    if (char === '"') { inString = true; continue }
+    if (char === '[') { depth += 1; continue }
+    if (char === ']') {
+      depth -= 1
+      if (depth === 0) return candidate.slice(start, index + 1)
+    }
+  }
+  return undefined
+}
+
 /** Parse the summarizer's JSON-array output defensively; anything malformed yields no notes. */
 function parseNotes(raw: string, maxNotes: number): SummarizedNote[] {
-  const start = raw.indexOf('[')
-  const end = raw.lastIndexOf(']')
-  if (start === -1 || end === -1 || end <= start) return []
+  const json = extractJsonArray(raw)
+  if (json === undefined) return []
   let parsed: unknown
   try {
-    parsed = JSON.parse(raw.slice(start, end + 1))
+    parsed = JSON.parse(json)
   } catch {
     return []
   }
@@ -288,6 +319,7 @@ async function summarizeTurn(
     ],
     maxTokens: 1024,
     sessionId: agent.session.id,
+    purpose: 'memory',
     signal,
   }
   for await (const chunk of ctx.llm.stream(options)) assembler.push(chunk)
@@ -299,8 +331,15 @@ async function summarizeTurn(
     .filter(block => block.type === 'text')
     .map(block => block.text)
     .join('')
+  // Deduplicate against the retained store: a note whose text already exists
+  // (case-insensitive, trimmed) is skipped, so repeated turns on one topic do
+  // not re-persist the same fact.
+  const seen = new Set(readEntries(file).map(entry => entry.text.trim().toLowerCase()))
   for (const note of parseNotes(text, summarize.maxNotes as number)) {
+    const key = note.text.trim().toLowerCase()
+    if (seen.has(key)) continue
     appendEntry(file, note.text, note.tags, maxEntries)
+    seen.add(key)
   }
 }
 

@@ -81,7 +81,7 @@ With `summarize.enabled`, after each completed turn an auxiliary model call rece
 
 #### Token effect
 
-Per completed turn: a transcript bounded by `summarize.maxTranscriptChars` plus a fixed directive and a `1024`-token output cap.
+Per completed turn: a transcript bounded by `summarize.maxTranscriptChars` plus a fixed directive and a `1024`-token output cap. The call carries `purpose: 'memory'`, which the DeepSeek adapter maps to `thinking: disabled`, so the extraction does not spend full-reasoning tokens; a duplicate note (case-insensitive match against the retained store) is skipped.
 
 #### KV Cache effect
 
