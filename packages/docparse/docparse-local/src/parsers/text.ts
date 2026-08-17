@@ -3,7 +3,12 @@ import { createInterface } from 'node:readline/promises'
 import type { DocumentBlock, ParseEvent } from '@deepseek-ai/dsh-docparse'
 import { paragraph } from '@deepseek-ai/dsh-docparse'
 
-/** Stream a UTF-8 text file as blank-line-separated paragraph blocks. */
+/**
+ * Stream a UTF-8 text file as blank-line-separated paragraph blocks.
+ * @param path - absolute path of the UTF-8 text file to parse.
+ * @param signal - optional cancellation signal forwarded to the read stream.
+ * @returns an async sequence of parse events: one empty metadata, one empty outline, then one paragraph block per blank-line-separated run.
+ */
 export async function* parseText(path: string, signal?: AbortSignal): AsyncIterable<ParseEvent> {
   yield { type: 'metadata', value: {} }
   yield { type: 'outline', items: [] }

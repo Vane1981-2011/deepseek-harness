@@ -7,6 +7,7 @@
 export const DOCUMENT_FORMAT_IDS = [
   'markdown', 'text', 'csv', 'json', 'xml', 'html', 'pdf', 'docx', 'xlsx', 'rtf', 'odt',
 ] as const
+/** One of the eleven registered document formats. */
 export type DocumentFormatId = (typeof DOCUMENT_FORMAT_IDS)[number]
 
 /** One heading entry in the cheap whole-document outline. */
@@ -75,6 +76,7 @@ export interface DirectoryScanRequest {
   readonly maxFiles?: number
 }
 
+/** One file's outcome in a directory scan. */
 export interface ScannedFile {
   readonly path: string
   readonly format: DocumentFormatId
@@ -86,6 +88,7 @@ export interface ScannedFile {
   readonly error?: string
 }
 
+/** Aggregated outcome of a directory scan. */
 export interface DirectoryScanResult {
   readonly root: string
   readonly totals: { readonly files: number; readonly parsed: number; readonly failed: number; readonly totalBytes: number }

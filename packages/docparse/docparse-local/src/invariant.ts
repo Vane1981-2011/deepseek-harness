@@ -15,7 +15,7 @@ export const name = 'docparse-local-invariant'
 export const inject = ['invariants']
 
 /**
- * No runtime invariant while the provider assembly is not yet registered: the format adapters are
+ * No runtime invariant: the format adapters are
  * registered effect-scoped by the plugin entry (a later task) and their disposal is proven by that
  * package's HMR-safety test; the parsers themselves publish no independent registry stream.
  */
