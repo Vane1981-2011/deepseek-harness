@@ -40,7 +40,6 @@
     "@deepseek-ai/cordis": "workspace:^",
     "@deepseek-ai/dsh-docparse": "workspace:^",
     "@deepseek-ai/dsh-invariants": "workspace:^",
-    "@types/markdown-it": "^14.1.2",
     "@types/node": "^22.20.0"
   },
   "dependencies": {
