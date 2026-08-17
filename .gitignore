@@ -38,3 +38,6 @@ apps/web/dist/
 worktrees/
 .agents/worktrees/
 .typert-*/
+
+# Superpowers agent workflows scratch (SDD ledgers, briefs, review packages)
+.superpowers/
