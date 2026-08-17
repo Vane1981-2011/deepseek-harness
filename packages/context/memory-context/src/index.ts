@@ -2,9 +2,13 @@
  * Cross-session memory for the exclusive agent. On the first step of each
  * session it reads a JSONL memory store and injects a compact summary of prior
  * notes as context, and it registers `memory_remember` + `memory_recall` tools
- * so the model can persist and search notes across sessions. The store is a
- * plain append-only JSONL file under the harness home by default; a missing or
- * corrupt file is treated as empty, never an error.
+ * so the model can persist and search notes across sessions. When
+ * `summarize.enabled` is set, a post-turn summarizer additionally extracts
+ * durable memories from each completed turn and appends them automatically,
+ * so routine decisions are remembered without the model calling
+ * `memory_remember`. The store is a plain append-only JSONL file under the
+ * harness home by default; a missing or corrupt file is treated as empty,
+ * never an error.
  * @module @deepseek-ai/dsh-memory-context
  */
 
@@ -13,19 +17,34 @@ import { dirname, join } from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
 import z from '@deepseek-ai/schemastery'
 import type { Agent, PreStepDecision } from '@deepseek-ai/dsh-agent'
-import { createUserMessage } from '@deepseek-ai/dsh-llm'
+import { BlockAssembler, createUserMessage } from '@deepseek-ai/dsh-llm'
+import type { ContentBlock, GenerateOptions } from '@deepseek-ai/dsh-llm'
 import { defineTool } from '@deepseek-ai/dsh-tools'
 import { resolveDshHome } from '@deepseek-ai/dsh-home-paths'
 
 export const name = 'memory-context'
 
-/** The agent registry (pre-step injection) and the tool registry (memory tools). */
-export const inject = ['agents', 'tools']
+/** The agent registry (pre-step injection), the tool registry (memory tools), and the LLM service (post-turn summarizer). */
+export const inject = ['agents', 'tools', 'llm']
+
+/** Config for the optional post-turn summarizer. Disabled unless `enabled` is set. */
+export interface SummarizeConfig {
+  /** Enable the post-turn summarizer. Default false (opt-in). */
+  enabled?: boolean
+  /** Provider route for the summary call; empty defaults to the agent's routed provider. */
+  provider?: string
+  /** Model for the summary call; empty defaults to the agent's routed model. */
+  model?: string
+  /** Cap on the turn transcript characters fed to the summarizer (default 12000). */
+  maxTranscriptChars?: number
+  /** Cap on notes extracted from one turn (default 5). */
+  maxNotes?: number
+}
 
 /**
  * Plugin config, validated by the same-named schemastery schema plus the
- * load-time checks in `apply` (a non-positive `maxInjectChars` or `maxEntries`
- * throws at plugin load).
+ * load-time checks in `apply` (a non-positive `maxInjectChars`, `maxEntries`,
+ * `maxTranscriptChars`, or `maxNotes` throws at plugin load).
  */
 export interface Config {
   /** Memory-store path; empty uses `<dsh home>/memory.jsonl`. */
@@ -34,12 +53,23 @@ export interface Config {
   maxInjectChars?: number
   /** Cap on retained notes; the oldest drop when exceeded (default 200). */
   maxEntries?: number
+  /** Post-turn auto-extraction of memories; see {@link SummarizeConfig}. */
+  summarize?: SummarizeConfig
 }
+
+const summarizeSchema: z<SummarizeConfig> = z.object({
+  enabled: z.boolean().default(false),
+  provider: z.string().default(''),
+  model: z.string().default(''),
+  maxTranscriptChars: z.number().default(12000),
+  maxNotes: z.number().default(5),
+})
 
 export const Config: z<Config> = z.object({
   file: z.string().default(''),
   maxInjectChars: z.number().default(4000),
   maxEntries: z.number().default(200),
+  summarize: summarizeSchema,
 })
 
 /** One persisted note. */
@@ -48,6 +78,9 @@ interface MemoryEntry {
   text: string
   tags: string[]
 }
+
+/** Hard cap on one summarizer-extracted note's text, in characters. */
+const MAX_NOTE_CHARS = 500
 
 /** Read every note from the JSONL store; a missing file or corrupt line yields nothing. */
 function readEntries(file: string): MemoryEntry[] {
@@ -92,21 +125,210 @@ function renderMemory(entries: MemoryEntry[], maxChars: number): string {
   return `Cross-session memory (recent notes):\n${lines.join('\n')}`
 }
 
+/** Render model-visible content blocks as plain text for the summarizer. */
+function contentText(content: readonly ContentBlock[]): string {
+  const parts: string[] = []
+  for (const block of content) {
+    switch (block.type) {
+      case 'text':
+        parts.push(block.text)
+        break
+      case 'tool-call':
+        parts.push(`[tool-call ${block.name} ${block.arguments}]`)
+        break
+      case 'tool-result':
+        parts.push(`[tool-result] ${contentText(block.content)}`)
+        break
+      case 'image':
+        parts.push('[image]')
+        break
+      case 'reasoning':
+        break
+      default:
+        // Merge-extensible union: unknown blocks carry no summarizable text.
+        break
+    }
+  }
+  return parts.join('')
+}
+
+/**
+ * Extract the just-finished turn's model-visible transcript, bounded to
+ * `maxChars`. The turn's surface events follow its `turn/start`; this plugin's
+ * own injected snapshot is skipped so the summarizer never re-summarizes memory.
+ */
+function turnTranscript(agent: Agent, turn: number, maxChars: number): string {
+  const events = agent.session.events
+  const turnStart = events.findLast(event => event.type === 'turn/start' && event.data.turn === turn)
+  if (turnStart === undefined) return ''
+  const lines: string[] = []
+  let used = 0
+  for (const event of events) {
+    if (event.seq <= turnStart.seq) continue
+    let label: string
+    let text: string
+    if (event.type === 'user/message') {
+      if (event.data.source.kind === 'plugin' && event.data.source.plugin === name) continue
+      label = 'User'
+      text = contentText(event.data.content)
+    } else if (event.type === 'assistant/message') {
+      label = 'Assistant'
+      text = contentText(event.data.message.content)
+    } else if (event.type === 'tool/result') {
+      label = 'Tool result'
+      text = contentText(event.data.message.content)
+    } else {
+      continue
+    }
+    if (text.trim() === '') continue
+    const line = `${label}: ${text}`
+    if (used + line.length + 1 > maxChars) break
+    lines.push(line)
+    used += line.length + 1
+  }
+  return lines.join('\n')
+}
+
+/** Resolve the summarizer's provider/model: explicit config, then the agent's routed header, then its options. */
+function summarizeTarget(
+  agent: Agent,
+  summarize: SummarizeConfig,
+): { provider: string; model: string } | undefined {
+  const provider = summarize.provider
+  const model = summarize.model
+  if (provider !== undefined && provider.length > 0 && model !== undefined && model.length > 0) {
+    return { provider, model }
+  }
+  const routed = agent.session.requestHeader()?.config
+  if (routed !== undefined && routed.provider.length > 0 && routed.model.length > 0) {
+    return { provider: routed.provider, model: routed.model }
+  }
+  const options = agent.options
+  if (options.provider !== undefined && options.provider.length > 0
+    && options.model !== undefined && options.model.length > 0) {
+    return { provider: options.provider, model: options.model }
+  }
+  return undefined
+}
+
+/** The summarizer's extraction directive, delivered as the system slot. */
+function memorySystemPrompt(maxNotes: number): string {
+  return [
+    'You extract durable cross-session memories from the latest turn of an AI agent conversation.',
+    'A memory is a compact, self-contained fact, decision, or user preference worth remembering across sessions. Skip routine chatter and transient state.',
+    `Output a JSON array of at most ${maxNotes} notes, each of the shape {"text": "...", "tags": ["..."]}.`,
+    '`text` is required and self-contained; `tags` are optional short labels. Output only the JSON array.',
+  ].join('\n')
+}
+
+/** One summarizer-extracted note, after defensive JSON parsing. */
+interface SummarizedNote {
+  text: string
+  tags: string[]
+}
+
+/** Parse the summarizer's JSON-array output defensively; anything malformed yields no notes. */
+function parseNotes(raw: string, maxNotes: number): SummarizedNote[] {
+  const start = raw.indexOf('[')
+  const end = raw.lastIndexOf(']')
+  if (start === -1 || end === -1 || end <= start) return []
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(raw.slice(start, end + 1))
+  } catch {
+    return []
+  }
+  if (!Array.isArray(parsed)) return []
+  const notes: SummarizedNote[] = []
+  for (const item of parsed.slice(0, maxNotes)) {
+    if (typeof item !== 'object' || item === null) continue
+    const candidate = item as { text?: unknown; tags?: unknown }
+    if (typeof candidate.text !== 'string' || candidate.text.trim().length === 0) continue
+    const text = candidate.text.trim().slice(0, MAX_NOTE_CHARS)
+    const tags = Array.isArray(candidate.tags)
+      ? candidate.tags.filter((tag): tag is string => typeof tag === 'string').slice(0, 8)
+      : []
+    notes.push({ text, tags })
+  }
+  return notes
+}
+
+/**
+ * Summarize one completed turn into durable memories via a one-shot
+ * `ctx.llm.stream()` call. Best-effort: an empty transcript, a missing target,
+ * or any model/parse failure appends nothing and never propagates.
+ */
+async function summarizeTurn(
+  ctx: Context,
+  file: string,
+  maxEntries: number,
+  summarize: SummarizeConfig,
+  agent: Agent,
+  turn: number,
+  signal: AbortSignal,
+): Promise<void> {
+  const transcript = turnTranscript(agent, turn, summarize.maxTranscriptChars as number)
+  if (transcript.trim() === '') return
+  const target = summarizeTarget(agent, summarize)
+  if (target === undefined) {
+    ctx.logger.warn('memory-context: summarizer enabled but no provider/model route available; skipping')
+    return
+  }
+
+  const assembler = new BlockAssembler()
+  const options: GenerateOptions = {
+    provider: target.provider,
+    model: target.model,
+    system: memorySystemPrompt(summarize.maxNotes as number),
+    messages: [
+      createUserMessage({
+        content: [{ type: 'text', text: transcript }],
+        source: { kind: 'plugin', plugin: name },
+      }),
+    ],
+    maxTokens: 1024,
+    sessionId: agent.session.id,
+    signal,
+  }
+  for await (const chunk of ctx.llm.stream(options)) assembler.push(chunk)
+  if (assembler.finish.kind !== 'stop') {
+    ctx.logger.warn(`memory-context: summarizer did not stop cleanly (${assembler.finish.kind}); skipping`)
+    return
+  }
+  const text = assembler.blocks()
+    .filter(block => block.type === 'text')
+    .map(block => block.text)
+    .join('')
+  for (const note of parseNotes(text, summarize.maxNotes as number)) {
+    appendEntry(file, note.text, note.tags, maxEntries)
+  }
+}
+
 /**
  * Mount the memory store: a prepended pre-step listener that injects the
- * summary once per agent, and the two model-facing memory tools.
- * @param ctx - plugin context carrying the agent and tool registries.
+ * summary once per agent, the two model-facing memory tools, and — when
+ * `summarize.enabled` is set — a post-turn summarizer.
+ * @param ctx - plugin context carrying the agent, tool, and LLM registries.
  * @param config - validated {@link Config}; the caps are re-checked fail-loud here.
  */
 export function apply(ctx: Context, config: Config): void {
   const file = (config.file as string).trim() === '' ? join(resolveDshHome(), 'memory.jsonl') : (config.file as string)
   const maxInjectChars = config.maxInjectChars as number
   const maxEntries = config.maxEntries as number
+  const summarize = config.summarize as SummarizeConfig
   if (!Number.isInteger(maxInjectChars) || maxInjectChars < 1) {
     throw new Error(`memory-context: invalid maxInjectChars ${maxInjectChars} — must be an integer >= 1`)
   }
   if (!Number.isInteger(maxEntries) || maxEntries < 1) {
     throw new Error(`memory-context: invalid maxEntries ${maxEntries} — must be an integer >= 1`)
+  }
+  if (summarize.enabled === true) {
+    if (!Number.isInteger(summarize.maxTranscriptChars) || (summarize.maxTranscriptChars as number) < 1) {
+      throw new Error(`memory-context: invalid summarize.maxTranscriptChars ${summarize.maxTranscriptChars} — must be an integer >= 1`)
+    }
+    if (!Number.isInteger(summarize.maxNotes) || (summarize.maxNotes as number) < 1) {
+      throw new Error(`memory-context: invalid summarize.maxNotes ${summarize.maxNotes} — must be an integer >= 1`)
+    }
   }
 
   // One injection per agent; the store is read once at session start. The
@@ -137,6 +359,16 @@ export function apply(ctx: Context, config: Config): void {
     }
   })
   /* jscpd:ignore-end */
+
+  if (summarize.enabled === true) {
+    ctx.on('agent/turn-stopping', async ({ agent, turn, signal }): Promise<void> => {
+      try {
+        await summarizeTurn(ctx, file, maxEntries, summarize, agent, turn, signal)
+      } catch (error: unknown) {
+        ctx.logger.warn(`memory-context: summarizer failed: ${error instanceof Error ? error.message : String(error)}`)
+      }
+    })
+  }
 
   ctx.tools.register(defineTool({
     name: 'memory_remember',

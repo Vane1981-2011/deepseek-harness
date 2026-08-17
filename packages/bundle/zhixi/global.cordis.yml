@@ -36,6 +36,9 @@
 - insert:
     - id: memory-context
       name: '@deepseek-ai/dsh-memory-context'
+      config:
+        summarize:
+          enabled: true
 
     - id: toolchain-context
       name: '@deepseek-ai/dsh-toolchain-context'

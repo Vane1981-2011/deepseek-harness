@@ -59,6 +59,7 @@ import * as ToolSessionQuery from '@deepseek-ai/dsh-tool-session-query'
 import * as ToolTasks from '@deepseek-ai/dsh-tool-jobs'
 import * as ToolTodo from '@deepseek-ai/dsh-tool-todo'
 import * as ToolSubagent from '@deepseek-ai/dsh-tool-subagent'
+import * as ToolVision from '@deepseek-ai/dsh-tool-vision'
 import * as ToolWeb from '@deepseek-ai/dsh-tool-web'
 import VmWorkflowEngine from '@deepseek-ai/dsh-workflow-worker-thread'
 import * as ToolRalph from '@deepseek-ai/dsh-tool-ralph'
@@ -550,6 +551,18 @@ const TOOL_PACKAGES: ToolPackage[] = [
     },
     note:
       'web_search and web_fetch keep provider selection behind ctx.web so model-visible schemas stay stable across backend swaps.',
+  },
+  {
+    pkg: '@deepseek-ai/dsh-tool-vision',
+    dir: 'tool-vision',
+    source: 'packages/vision/tool-vision/src/index.ts',
+    requires: ['ctx.tools', 'a configured vision backend (Ollama or an OpenAI-compatible endpoint)'],
+    writes: ['tool/call', 'tool/result'],
+    async mount(ctx) {
+      // The backend is resolved from config at load and makes no network call;
+      // the default (native Ollama at localhost:11434) is sufficient for schema harvest.
+      await ctx.plugin(ToolVision)
+    },
   },
 ]
 

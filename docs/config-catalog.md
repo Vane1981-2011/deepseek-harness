@@ -1371,13 +1371,13 @@ Source: [`packages/mcp/mcp-client/src/index.ts:98`](../packages/mcp/mcp-client/s
 
 ## `@deepseek-ai/dsh-memory-context`
 
-Requires: `agents` · `tools`
+Requires: `agents` · `tools` · `llm`
 
 ```ts config-catalog
 /**
  * Plugin config, validated by the same-named schemastery schema plus the
- * load-time checks in `apply` (a non-positive `maxInjectChars` or `maxEntries`
- * throws at plugin load).
+ * load-time checks in `apply` (a non-positive `maxInjectChars`, `maxEntries`,
+ * `maxTranscriptChars`, or `maxNotes` throws at plugin load).
  */
 export interface Config {
   /** Memory-store path; empty uses `<dsh home>/memory.jsonl`. */
@@ -1386,10 +1386,26 @@ export interface Config {
   maxInjectChars?: number
   /** Cap on retained notes; the oldest drop when exceeded (default 200). */
   maxEntries?: number
+  /** Post-turn auto-extraction of memories; see {@link SummarizeConfig}. */
+  summarize?: SummarizeConfig
+}
+
+/** Config for the optional post-turn summarizer. Disabled unless `enabled` is set. */
+export interface SummarizeConfig {
+  /** Enable the post-turn summarizer. Default false (opt-in). */
+  enabled?: boolean
+  /** Provider route for the summary call; empty defaults to the agent's routed provider. */
+  provider?: string
+  /** Model for the summary call; empty defaults to the agent's routed model. */
+  model?: string
+  /** Cap on the turn transcript characters fed to the summarizer (default 12000). */
+  maxTranscriptChars?: number
+  /** Cap on notes extracted from one turn (default 5). */
+  maxNotes?: number
 }
 ```
 
-Source: [`packages/context/memory-context/src/index.ts:30`](../packages/context/memory-context/src/index.ts)
+Source: [`packages/context/memory-context/src/index.ts:49`](../packages/context/memory-context/src/index.ts)
 
 <a id="deepseek-aidsh-message-feedback"></a>
 
@@ -2859,6 +2875,36 @@ export interface Config {
 ```
 
 Source: [`packages/todo/tool-todo/src/index.ts:29`](../packages/todo/tool-todo/src/index.ts)
+
+<a id="deepseek-aidsh-tool-vision"></a>
+
+## `@deepseek-ai/dsh-tool-vision`
+
+Requires: `tools`
+
+```ts config-catalog
+/**
+ * Plugin config, validated by the same-named schemastery schema plus the
+ * load-time checks in `apply` (an unknown backend, empty model, or non-positive
+ * `timeoutMs`/`maxImageBytes` throws at plugin load).
+ */
+export interface Config {
+  /** Backend transport: `ollama` (native `/api/generate`) or `openai` (OpenAI-compatible proxy). Default `ollama`. */
+  backend?: 'ollama' | 'openai'
+  /** Endpoint base; empty uses the backend's default (`http://localhost:11434` or `http://localhost:9091/v1`). */
+  baseURL?: string
+  /** Wire model id (default `minicpm-v:8b`). */
+  model?: string
+  /** Per-call deadline in milliseconds (default 30000). */
+  timeoutMs?: number
+  /** Bearer token for the `openai` backend; empty sends no Authorization header. */
+  apiKey?: string
+  /** Cap on one image's bytes (default 10 MiB). */
+  maxImageBytes?: number
+}
+```
+
+Source: [`packages/vision/tool-vision/src/index.ts:47`](../packages/vision/tool-vision/src/index.ts)
 
 <a id="deepseek-aidsh-tool-web"></a>
 

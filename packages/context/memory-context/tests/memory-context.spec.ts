@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs'
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -31,6 +32,7 @@ async function harness(config: Config = {}): Promise<Context> {
     file: config.file ?? join(root, 'memory.jsonl'),
     maxInjectChars: config.maxInjectChars ?? 4000,
     maxEntries: config.maxEntries ?? 200,
+    summarize: config.summarize ?? {},
   })
   return ctx
 }
@@ -131,6 +133,55 @@ describe('memory tools', () => {
   })
 })
 
+describe('post-turn summarizer', () => {
+  it('appends summarizer-extracted notes after a completed turn', async () => {
+    const ctx = await harness({ summarize: { enabled: true } })
+    const file = join(root!, 'memory.jsonl')
+
+    const adapter = new MockAdapter([
+      textResponse('done'),
+      textResponse('[{"text": "user prefers DuPont-first analysis", "tags": ["preference"]}]'),
+    ])
+    ctx.llm.registerAdapter(['mock'], adapter)
+    const agent = ctx.agentLoop.create(SessionId('a1'), { provider: 'mock', model: 'mock' })
+    agent.followup(createUserMessage({ content: [{ type: 'text', text: 'analyze the financials' }], source: { kind: 'user' } }))
+    await waitForIdle(ctx, agent)
+
+    // One conversation request plus one summarizer request.
+    expect(adapter.requests).toHaveLength(2)
+    const line = JSON.parse(await readFile(file, 'utf8')) as { text: string; tags: string[] }
+    expect(line).toMatchObject({ text: 'user prefers DuPont-first analysis', tags: ['preference'] })
+  })
+
+  it('appends nothing when the summarizer output is not a JSON array', async () => {
+    const ctx = await harness({ summarize: { enabled: true } })
+    const file = join(root!, 'memory.jsonl')
+
+    const adapter = new MockAdapter([textResponse('done'), textResponse('no json here')])
+    ctx.llm.registerAdapter(['mock'], adapter)
+    const agent = ctx.agentLoop.create(SessionId('a1'), { provider: 'mock', model: 'mock' })
+    agent.followup(createUserMessage({ content: [{ type: 'text', text: 'do work' }], source: { kind: 'user' } }))
+    await waitForIdle(ctx, agent)
+
+    // Nothing appended: the store is created lazily, so the file stays absent.
+    expect(existsSync(file)).toBe(false)
+  })
+
+  it('makes no summarizer call when disabled (the default)', async () => {
+    const ctx = await harness()
+    const file = join(root!, 'memory.jsonl')
+
+    const adapter = new MockAdapter([textResponse('done')])
+    ctx.llm.registerAdapter(['mock'], adapter)
+    const agent = ctx.agentLoop.create(SessionId('a1'), { provider: 'mock', model: 'mock' })
+    agent.followup(createUserMessage({ content: [{ type: 'text', text: 'do work' }], source: { kind: 'user' } }))
+    await waitForIdle(ctx, agent)
+
+    expect(adapter.requests).toHaveLength(1)
+    expect(existsSync(file)).toBe(false)
+  })
+})
+
 describe('config validation fails loud', () => {
   async function spine(): Promise<Context> {
     const ctx = new Context()
@@ -143,6 +194,9 @@ describe('config validation fails loud', () => {
     [{ maxInjectChars: 0 }, /maxInjectChars/],
     [{ maxEntries: 0 }, /maxEntries/],
     [{ maxInjectChars: 1.5 }, /maxInjectChars/],
+    [{ summarize: { enabled: true, maxTranscriptChars: 0 } }, /maxTranscriptChars/],
+    [{ summarize: { enabled: true, maxNotes: 0 } }, /maxNotes/],
+    [{ summarize: { enabled: true, maxTranscriptChars: 1.5 } }, /maxTranscriptChars/],
   ])('rejects invalid config %#', async (config, message) => {
     const ctx = await spine()
     await expect(ctx.plugin(MemoryContext, config as Config)).rejects.toThrow(message)

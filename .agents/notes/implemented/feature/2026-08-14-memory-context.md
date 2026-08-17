@@ -23,7 +23,7 @@ The store is plain JSONL (`{ts, text, tags}` per line); a missing or corrupt lin
 
 **Build a knowledge-graph memory seam now.** Entities/relations and impact analysis need a graph store plus a query surface; the flat notes cover the exclusive agent's current need (preferences + decisions), and `knowledge-graph-memory` documents the upgrade path when structured recall is needed.
 
-**Auto-extract memory at turn end.** A post-turn summarizer that persists decisions automatically would change model-visible output and token budget without an explicit owner decision; explicit `memory_remember` keeps persistence model-driven and auditable.
+**Auto-extract memory at turn end.** A post-turn summarizer that persists decisions automatically would change model-visible output and token budget without an explicit owner decision; explicit `memory_remember` keeps persistence model-driven and auditable. This stance was later revised: an opt-in, best-effort summarizer shipped in [the post-turn-memory-summarizer Agent Note](2026-08-17-memory-post-turn-summarizer.md).
 
 ## Consequences
 

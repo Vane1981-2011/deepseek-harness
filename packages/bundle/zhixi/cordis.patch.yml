@@ -51,10 +51,14 @@
     - id: toolchain-context
       name: '@deepseek-ai/dsh-toolchain-context'
 
-    # Cross-session memory: re-inject prior notes at session start and persist
-    # new ones with memory_remember / memory_recall.
+    # Cross-session memory: re-inject prior notes at session start, persist
+    # new ones with memory_remember / memory_recall, and auto-extract durable
+    # memories after each completed turn (no manual memory_remember needed).
     - id: memory-context
       name: '@deepseek-ai/dsh-memory-context'
+      config:
+        summarize:
+          enabled: true
 
     - id: headless-startup
       name: '@deepseek-ai/dsh-headless/startup'
