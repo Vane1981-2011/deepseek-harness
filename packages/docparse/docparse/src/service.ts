@@ -164,7 +164,7 @@ export class DocumentParseService extends Service {
     let skipped = 0
     let returned = 0
     let stopped = false
-    for await (const event of format.parse(path, signal)) {
+    for await (const event of format.parse(path, signal, { maxInflatedBytes: this.config.maxInflatedBytes })) {
       if (signal?.aborted) throw new DocumentParseError('parse cancelled', 'cancelled')
       if (event.type === 'metadata') Object.assign(metadata, event.value)
       else if (event.type === 'outline') outline.push(...event.items)

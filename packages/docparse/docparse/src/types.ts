@@ -103,6 +103,11 @@ export type ParseEvent =
   | { readonly type: 'block'; readonly block: DocumentBlock }
   | { readonly type: 'warning'; readonly warning: DocumentWarning }
 
+/** Optional per-parse limits a service can forward to a format adapter. */
+export interface DocumentParseOptions {
+  readonly maxInflatedBytes?: number
+}
+
 /** One registered format adapter (the seam's provider unit). */
 export interface DocumentFormat {
   readonly id: DocumentFormatId
@@ -114,7 +119,7 @@ export interface DocumentFormat {
   /** True when the parser needs the whole file in memory; the service gates these by maxFileBytes. */
   readonly requiresWholeFile: boolean
   /** Stream parse events; must honor signal and keep memory bounded. */
-  parse(path: string, signal?: AbortSignal): AsyncIterable<ParseEvent>
+  parse(path: string, signal?: AbortSignal, options?: DocumentParseOptions): AsyncIterable<ParseEvent>
 }
 
 /** Validated service config. */
