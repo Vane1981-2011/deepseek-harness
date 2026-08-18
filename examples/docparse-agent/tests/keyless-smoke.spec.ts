@@ -57,6 +57,7 @@ async function prepareDocparseFixture(cwd: string): Promise<void> {
   await Promise.all([
     copyFile(docparseMockLlmPluginPath, join(fixtureDir, 'docparse-mock-llm.ts')),
     copyFile(sampleMdFixture, join(cwd, 'sample.md')),
+    writeFile(join(cwd, 'bad.pdf'), 'this is not a pdf'),
     writeFile(join(fixtureDir, 'package.json'), '{"type":"module"}\n'),
   ])
 }
@@ -136,6 +137,8 @@ describe('docparse-agent keyless smoke', () => {
         expect(scanResult).toBeDefined()
         expect(resultText(scanResult)).toContain('ok markdown')
         expect(resultText(scanResult)).toContain('sample.md')
+        expect(resultText(scanResult)).toContain('error pdf')
+        expect(resultText(scanResult)).toContain('bad.pdf')
 
         expect(assistantText(records)).toContain('DOCPARSE_SMOKE_OK')
       },
