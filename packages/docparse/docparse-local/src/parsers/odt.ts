@@ -136,20 +136,20 @@ function parseContentXml(xml: string, path: string): { blocks: DocumentBlock[]; 
       }
       case 'text:span': {
         if (frame !== undefined && frame.kind === 'span') {
-          const inline = topInline(stack)
-          if (inline !== undefined) {
-            flushInline(inline)
-            inline.bold = frame.previousBold
-            inline.italic = frame.previousItalic
-          }
+          // A span frame is only pushed when a heading or paragraph is open
+          // below it, and that frame stays open until this closetag.
+          const inline = topInline(stack) as HeadingFrame | ParagraphFrame
+          flushInline(inline)
+          inline.bold = frame.previousBold
+          inline.italic = frame.previousItalic
         }
         break
       }
       case 'table:table': {
-        if (frame !== undefined && frame.kind === 'table') {
-          if (frame.headers.length > 0 || frame.rows.length > 0) {
-            blocks.push({ kind: 'table', headers: frame.headers, rows: frame.rows })
-          }
+        // `table:table` always opens a table frame, and saxes balances tags.
+        const table = frame as TableFrame
+        if (table.headers.length > 0 || table.rows.length > 0) {
+          blocks.push({ kind: 'table', headers: table.headers, rows: table.rows })
         }
         break
       }
@@ -159,21 +159,21 @@ function parseContentXml(xml: string, path: string): { blocks: DocumentBlock[]; 
         break
       }
       case 'table:table-row': {
-        if (frame !== undefined && frame.kind === 'row') {
-          const table = topTable(stack)
-          if (table !== undefined) {
-            if (table.inHeader) table.headers.push(...frame.cells)
-            else if (!table.sawHeader && table.headers.length === 0) table.headers.push(...frame.cells)
-            else table.rows.push(frame.cells)
-          }
+        // `table:table-row` always opens a row frame, and saxes balances tags.
+        const row = frame as RowFrame
+        const table = topTable(stack)
+        if (table !== undefined) {
+          if (table.inHeader) table.headers.push(...row.cells)
+          else if (!table.sawHeader && table.headers.length === 0) table.headers.push(...row.cells)
+          else table.rows.push(row.cells)
         }
         break
       }
       case 'table:table-cell': {
-        if (frame !== undefined && frame.kind === 'cell') {
-          const row = topRow(stack)
-          if (row !== undefined) row.cells.push(frame.text.trim())
-        }
+        // `table:table-cell` always opens a cell frame, and saxes balances tags.
+        const cell = frame as CellFrame
+        const row = topRow(stack)
+        if (row !== undefined) row.cells.push(cell.text.trim())
         break
       }
       default:
@@ -185,13 +185,10 @@ function parseContentXml(xml: string, path: string): { blocks: DocumentBlock[]; 
     throw new DocumentParseError(`malformed ODT content.xml in ${path}`, 'malformed-document', err)
   })
 
-  try {
-    parser.write(xml)
-    parser.close()
-  } catch (cause) {
-    if (cause instanceof DocumentParseError) throw cause
-    throw new DocumentParseError(`malformed ODT content.xml in ${path}`, 'malformed-document', cause)
-  }
+  // saxes routes every failure through the error handler above, so write() and
+  // close() only ever throw the DocumentParseError that handler raises.
+  parser.write(xml)
+  parser.close()
 
   return { blocks, outline }
 }
