@@ -20,7 +20,8 @@ export { parseOdt } from './parsers/odt.ts'
 export { parseXlsx } from './parsers/xlsx.ts'
 export { parseRtf } from './parsers/rtf.ts'
 export { zipUncompressedSize, zipEntryNames } from './zip-util.ts'
-export { blockifyHtml } from './html-blocks.ts'
+export { blockifyHtml, parseHtmlBlocks } from './html-blocks.ts'
+export { readDocumentBuffer, readDocumentText, guardZipInflation } from './io.ts'
 
 /** Cordis function-plugin name. */
 export const name = 'docparse-local'

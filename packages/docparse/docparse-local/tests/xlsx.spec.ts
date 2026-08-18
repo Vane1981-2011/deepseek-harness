@@ -30,13 +30,21 @@ async function makeXlsx(): Promise<Buffer> {
 let tmpDir = ''
 let xlsx = ''
 let invalidXlsx = ''
+let raggedXlsx = ''
 
 beforeAll(async () => {
   tmpDir = await mkdtemp(join(tmpdir(), 'docparse-xlsx-'))
   xlsx = join(tmpDir, 'sample.xlsx')
   invalidXlsx = join(tmpDir, 'invalid.xlsx')
+  raggedXlsx = join(tmpDir, 'ragged.xlsx')
   await writeFile(xlsx, await makeXlsx())
   await writeFile(invalidXlsx, Buffer.from('not an xlsx at all', 'latin1'))
+
+  const workbook = new ExcelJS.Workbook()
+  const sheet = workbook.addWorksheet('Ragged')
+  sheet.addRow(['a', 'b', 'c'])
+  sheet.addRow(['d'])
+  await writeFile(raggedXlsx, await workbook.xlsx.writeBuffer() as unknown as Buffer)
 })
 
 afterAll(async () => {
@@ -74,5 +82,16 @@ describe('parseXlsx', () => {
 
   it('rejects a non-zip buffer with code malformed-document', async () => {
     await expect(collect(invalidXlsx)).rejects.toMatchObject({ code: 'malformed-document' })
+  })
+
+  it('renders cells missing from a short row as empty strings', async () => {
+    const events = await collect(raggedXlsx)
+    const blocks = events
+      .filter((event): event is Extract<ParseEvent, { type: 'block' }> => event.type === 'block')
+      .map(event => event.block)
+
+    expect(blocks).toEqual([
+      { kind: 'table', headers: ['a', 'b', 'c'], rows: [['d', '', '']] },
+    ])
   })
 })

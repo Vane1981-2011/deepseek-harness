@@ -14,11 +14,14 @@ async function collect(path: string, signal?: AbortSignal, options?: DocumentPar
 
 let tmpDir = ''
 let docx = ''
+let invalidDocx = ''
 
 beforeAll(async () => {
   tmpDir = await mkdtemp(join(tmpdir(), 'docparse-docx-'))
   docx = join(tmpDir, 'sample.docx')
+  invalidDocx = join(tmpDir, 'invalid.docx')
   await writeFile(docx, makeDocx())
+  await writeFile(invalidDocx, Buffer.from('not a docx at all', 'latin1'))
 })
 
 afterAll(async () => {
@@ -47,6 +50,19 @@ describe('parseDocx', () => {
 
   it('rejects with code inflated-too-large when maxInflatedBytes is tiny', async () => {
     await expect(collect(docx, undefined, { maxInflatedBytes: 1 })).rejects.toMatchObject({ code: 'inflated-too-large' })
+  })
+
+  it('parses when maxInflatedBytes exceeds the declared uncompressed size', async () => {
+    const events = await collect(docx, undefined, { maxInflatedBytes: 1_000_000 })
+    expect(events[0]).toEqual({ type: 'metadata', value: {} })
+  })
+
+  it('rejects a non-zip buffer with code malformed-document', async () => {
+    await expect(collect(invalidDocx)).rejects.toMatchObject({ code: 'malformed-document' })
+  })
+
+  it('rethrows a non-abort read failure unchanged', async () => {
+    await expect(collect(join(tmpDir, 'missing.docx'))).rejects.toMatchObject({ code: 'ENOENT' })
   })
 
   it('rejects with code cancelled when the signal aborts the read', async () => {

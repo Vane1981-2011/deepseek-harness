@@ -1,6 +1,6 @@
-import { readFile } from 'node:fs/promises'
 import type { ParseEvent } from '@deepseek-ai/dsh-docparse'
 import { DocumentParseError } from '@deepseek-ai/dsh-docparse'
+import { readDocumentText } from '../io.ts'
 
 /**
  * Parse a whole UTF-8 JSON file into `json` blocks. A root object yields one
@@ -13,13 +13,7 @@ import { DocumentParseError } from '@deepseek-ai/dsh-docparse'
  * @returns an async sequence of parse events: metadata, an empty outline, then json blocks.
  */
 export async function* parseJson(path: string, signal?: AbortSignal): AsyncIterable<ParseEvent> {
-  let text: string
-  try {
-    text = await readFile(path, { encoding: 'utf8', signal })
-  } catch (cause) {
-    if (signal?.aborted) throw new DocumentParseError(`parse cancelled: ${path}`, 'cancelled', cause)
-    throw cause
-  }
+  const text = await readDocumentText(path, signal)
   let root: unknown
   try {
     root = JSON.parse(text)

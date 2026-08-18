@@ -24,11 +24,17 @@ function jsonBlocks(events: ParseEvent[]): Extract<DocumentBlock, { kind: 'json'
 
 let tmpDir = ''
 let malformed = ''
+let scalar = ''
+let nullRoot = ''
 
 beforeAll(async () => {
   tmpDir = await mkdtemp(join(tmpdir(), 'docparse-json-'))
   malformed = join(tmpDir, 'malformed.json')
+  scalar = join(tmpDir, 'scalar.json')
+  nullRoot = join(tmpDir, 'null.json')
   await writeFile(malformed, '{"a":')
+  await writeFile(scalar, '42')
+  await writeFile(nullRoot, 'null')
 })
 
 afterAll(async () => {
@@ -57,6 +63,22 @@ describe('parseJson', () => {
     expect(blocks.map(block => block.value)).toEqual([...Array(100).keys()])
   })
 
+  it('scalar root emits empty metadata and one json block holding the scalar', async () => {
+    const events = await collect(scalar)
+
+    expect(events[0]).toEqual({ type: 'metadata', value: {} })
+    expect(events[1]).toEqual({ type: 'outline', items: [] })
+    expect(jsonBlocks(events)).toEqual([{ kind: 'json', value: 42 }])
+  })
+
+  it('null root emits empty metadata and one json block holding null', async () => {
+    const events = await collect(nullRoot)
+
+    expect(events[0]).toEqual({ type: 'metadata', value: {} })
+    expect(events[1]).toEqual({ type: 'outline', items: [] })
+    expect(jsonBlocks(events)).toEqual([{ kind: 'json', value: null }])
+  })
+
   it('rejects malformed JSON with code malformed-document', async () => {
     await expect(collect(malformed)).rejects.toMatchObject({ code: 'malformed-document' })
   })
@@ -65,5 +87,9 @@ describe('parseJson', () => {
     const controller = new AbortController()
     controller.abort()
     await expect(collect(objectFixture, controller.signal)).rejects.toMatchObject({ code: 'cancelled' })
+  })
+
+  it('rethrows a non-abort read failure unchanged', async () => {
+    await expect(collect(join(tmpDir, 'missing.json'))).rejects.toMatchObject({ code: 'ENOENT' })
   })
 })

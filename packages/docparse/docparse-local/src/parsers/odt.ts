@@ -1,11 +1,10 @@
-import { readFile } from 'node:fs/promises'
 import { strFromU8, unzipSync } from 'fflate'
 import type { Unzipped } from 'fflate'
 import { SaxesParser } from 'saxes'
 import type { SaxesTagPlain } from 'saxes'
 import type { DocumentBlock, DocumentParseOptions, InlineSpan, OutlineItem, ParseEvent } from '@deepseek-ai/dsh-docparse'
 import { DocumentParseError, paragraph, span } from '@deepseek-ai/dsh-docparse'
-import { zipUncompressedSize } from '../zip-util.ts'
+import { guardZipInflation, readDocumentBuffer } from '../io.ts'
 
 /** One open element's state while walking content.xml. */
 type Frame =
@@ -39,17 +38,8 @@ interface OtherFrame { readonly kind: 'other' }
  * outline, then one block per block-level structure in document order.
  */
 export async function* parseOdt(path: string, signal?: AbortSignal, options?: DocumentParseOptions): AsyncIterable<ParseEvent> {
-  let buffer: Buffer
-  try {
-    buffer = await readFile(path, { signal })
-  } catch (cause) {
-    if (signal?.aborted) throw new DocumentParseError(`parse cancelled: ${path}`, 'cancelled', cause)
-    throw cause
-  }
-  const inflated = zipUncompressedSize(new Uint8Array(buffer.buffer, buffer.byteOffset, buffer.byteLength))
-  if (options?.maxInflatedBytes !== undefined && inflated > options.maxInflatedBytes) {
-    throw new DocumentParseError(`inflated content of ${path} is ${inflated} bytes, above maxInflatedBytes ${options.maxInflatedBytes}`, 'inflated-too-large')
-  }
+  const buffer = await readDocumentBuffer(path, signal)
+  guardZipInflation(path, new Uint8Array(buffer.buffer, buffer.byteOffset, buffer.byteLength), options)
   let entries: Unzipped
   try {
     entries = unzipSync(new Uint8Array(buffer.buffer, buffer.byteOffset, buffer.byteLength))

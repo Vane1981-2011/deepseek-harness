@@ -1,3 +1,4 @@
+import { parse } from 'parse5'
 import type { DefaultTreeAdapterMap } from 'parse5'
 import type { DocumentBlock, InlineSpan, OutlineItem } from '@deepseek-ai/dsh-docparse'
 import { paragraph, span } from '@deepseek-ai/dsh-docparse'
@@ -22,6 +23,21 @@ const SKIPPED = new Set(['script', 'style', 'template', 'noscript', 'head', 'tit
  */
 export function blockifyHtml(body: ChildNode[], emit: (block: DocumentBlock) => void, addOutline: (item: OutlineItem) => void): void {
   for (const node of body) blockifyNode(node, emit, addOutline)
+}
+
+/**
+ * Parse a whole HTML string into document blocks and a heading outline. The
+ * parse5 document's child nodes are fed through `blockifyHtml`, collecting the
+ * blocks and outline the whole-document HTML adapters (docx, html) stream.
+ * @param html - the complete HTML document string.
+ * @returns the blocks and outline in document order.
+ */
+export function parseHtmlBlocks(html: string): { blocks: DocumentBlock[]; outline: OutlineItem[] } {
+  const document = parse(html)
+  const blocks: DocumentBlock[] = []
+  const outline: OutlineItem[] = []
+  blockifyHtml(document.childNodes, block => blocks.push(block), item => outline.push(item))
+  return { blocks, outline }
 }
 
 /** Dispatch one child node: block structures emit, containers recurse, and block-level text becomes a paragraph. */

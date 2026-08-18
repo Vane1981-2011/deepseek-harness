@@ -1,10 +1,8 @@
-import { readFile } from 'node:fs/promises'
 import mammoth from 'mammoth'
-import { parse } from 'parse5'
-import type { DocumentBlock, DocumentParseOptions, OutlineItem, ParseEvent } from '@deepseek-ai/dsh-docparse'
+import type { DocumentParseOptions, ParseEvent } from '@deepseek-ai/dsh-docparse'
 import { DocumentParseError } from '@deepseek-ai/dsh-docparse'
-import { blockifyHtml } from '../html-blocks.ts'
-import { zipUncompressedSize } from '../zip-util.ts'
+import { parseHtmlBlocks } from '../html-blocks.ts'
+import { guardZipInflation, readDocumentBuffer } from '../io.ts'
 
 /**
  * Parse a whole DOCX file into structured document blocks and a heading
@@ -19,24 +17,12 @@ import { zipUncompressedSize } from '../zip-util.ts'
  * outline, then one block per block-level structure in document order.
  */
 export async function* parseDocx(path: string, signal?: AbortSignal, options?: DocumentParseOptions): AsyncIterable<ParseEvent> {
-  let buffer: Buffer
-  try {
-    buffer = await readFile(path, { signal })
-  } catch (cause) {
-    if (signal?.aborted) throw new DocumentParseError(`parse cancelled: ${path}`, 'cancelled', cause)
-    throw cause
-  }
-  const inflated = zipUncompressedSize(new Uint8Array(buffer.buffer, buffer.byteOffset, buffer.byteLength))
-  if (options?.maxInflatedBytes !== undefined && inflated > options.maxInflatedBytes) {
-    throw new DocumentParseError(`inflated content of ${path} is ${inflated} bytes, above maxInflatedBytes ${options.maxInflatedBytes}`, 'inflated-too-large')
-  }
+  const buffer = await readDocumentBuffer(path, signal)
+  guardZipInflation(path, new Uint8Array(buffer.buffer, buffer.byteOffset, buffer.byteLength), options)
   const html = await mammoth.convertToHtml({ buffer }).catch((cause: unknown) => {
     throw new DocumentParseError(`cannot parse DOCX: ${path}`, 'malformed-document', cause)
   })
-  const document = parse(html.value)
-  const blocks: DocumentBlock[] = []
-  const outline: OutlineItem[] = []
-  blockifyHtml(document.childNodes, block => blocks.push(block), item => outline.push(item))
+  const { blocks, outline } = parseHtmlBlocks(html.value)
   yield { type: 'metadata', value: {} }
   yield { type: 'outline', items: outline }
   for (const block of blocks) yield { type: 'block', block }

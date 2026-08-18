@@ -1,8 +1,6 @@
-import { readFile } from 'node:fs/promises'
-import { parse } from 'parse5'
-import type { DocumentBlock, OutlineItem, ParseEvent } from '@deepseek-ai/dsh-docparse'
-import { DocumentParseError } from '@deepseek-ai/dsh-docparse'
-import { blockifyHtml } from '../html-blocks.ts'
+import type { ParseEvent } from '@deepseek-ai/dsh-docparse'
+import { parseHtmlBlocks } from '../html-blocks.ts'
+import { readDocumentText } from '../io.ts'
 
 /**
  * Parse a whole UTF-8 HTML file into structured document blocks and a heading
@@ -15,17 +13,8 @@ import { blockifyHtml } from '../html-blocks.ts'
  * outline, then one block per block-level structure in document order.
  */
 export async function* parseHtml(path: string, signal?: AbortSignal): AsyncIterable<ParseEvent> {
-  let html: string
-  try {
-    html = await readFile(path, { encoding: 'utf8', signal })
-  } catch (cause) {
-    if (signal?.aborted) throw new DocumentParseError(`parse cancelled: ${path}`, 'cancelled', cause)
-    throw cause
-  }
-  const document = parse(html)
-  const blocks: DocumentBlock[] = []
-  const outline: OutlineItem[] = []
-  blockifyHtml(document.childNodes, block => blocks.push(block), item => outline.push(item))
+  const html = await readDocumentText(path, signal)
+  const { blocks, outline } = parseHtmlBlocks(html)
   yield { type: 'metadata', value: {} }
   yield { type: 'outline', items: outline }
   for (const block of blocks) yield { type: 'block', block }
