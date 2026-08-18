@@ -1,0 +1,7 @@
+{
+  "name": "docparse-agent-example",
+  "private": true,
+  "version": "0.0.1",
+  "type": "module",
+  "description": "Runnable demo: opt-in document parsing composition over a headless profile"
+}

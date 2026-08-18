@@ -1,0 +1,22 @@
+# Opt-in document-parsing overlay applied over the headless profile with:
+#   pnpm dsh --profile headless --patch examples/docparse-agent/cordis.yml "<task>"
+#
+# This file is a PATCH OVERLAY over the headless profile (dsh-base + dsh-headless
+# bundle layers), not a tree: `--patch` applies it as one more sibling layer, so
+# the model override and the inserted docparse rows reach the shipped rows. A
+# patch replaces the targeted row's whole `config`; `insert` adds rows without
+# touching the shipped ones.
+- id: agent-default-model
+  config:
+    provider: docparse-mock
+    model: docparse-mock
+
+- insert:
+    - id: docparse-mock-llm
+      name: './snapshot-fixtures/docparse-mock-llm.ts'
+    - id: docparse
+      name: '@deepseek-ai/dsh-docparse'
+    - id: docparse-local
+      name: '@deepseek-ai/dsh-docparse-local'
+    - id: tool-docparse
+      name: '@deepseek-ai/dsh-tool-docparse'
