@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import { strFromU8, unzipSync } from 'fflate'
+import type { Unzipped } from 'fflate'
 import { SaxesParser } from 'saxes'
 import type { SaxesTagPlain } from 'saxes'
 import type { DocumentBlock, DocumentParseOptions, InlineSpan, OutlineItem, ParseEvent } from '@deepseek-ai/dsh-docparse'
@@ -49,7 +50,14 @@ export async function* parseOdt(path: string, signal?: AbortSignal, options?: Do
   if (options?.maxInflatedBytes !== undefined && inflated > options.maxInflatedBytes) {
     throw new DocumentParseError(`inflated content of ${path} is ${inflated} bytes, above maxInflatedBytes ${options.maxInflatedBytes}`, 'inflated-too-large')
   }
-  const content = unzipSync(new Uint8Array(buffer.buffer, buffer.byteOffset, buffer.byteLength))['content.xml']
+  let entries: Unzipped
+  try {
+    entries = unzipSync(new Uint8Array(buffer.buffer, buffer.byteOffset, buffer.byteLength))
+  } catch (cause) {
+    // fflate throws a raw FlateError when the bytes are not a valid zip; surface it through the seam's closed malformed-document code.
+    throw new DocumentParseError(`malformed ODT in ${path}`, 'malformed-document', cause)
+  }
+  const content = entries['content.xml']
   if (content === undefined) {
     throw new DocumentParseError(`ODT package ${path} has no content.xml entry`, 'malformed-document')
   }

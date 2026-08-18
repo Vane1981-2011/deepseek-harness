@@ -14,11 +14,14 @@ async function collect(path: string, signal?: AbortSignal, options?: DocumentPar
 
 let tmpDir = ''
 let odt = ''
+let invalidOdt = ''
 
 beforeAll(async () => {
   tmpDir = await mkdtemp(join(tmpdir(), 'docparse-odt-'))
   odt = join(tmpDir, 'sample.odt')
+  invalidOdt = join(tmpDir, 'invalid.odt')
   await writeFile(odt, makeOdt())
+  await writeFile(invalidOdt, Buffer.from('not an odt at all', 'latin1'))
 })
 
 afterAll(async () => {
@@ -53,5 +56,9 @@ describe('parseOdt', () => {
     const controller = new AbortController()
     controller.abort()
     await expect(collect(odt, controller.signal)).rejects.toMatchObject({ code: 'cancelled' })
+  })
+
+  it('rejects a non-zip buffer with code malformed-document', async () => {
+    await expect(collect(invalidOdt)).rejects.toMatchObject({ code: 'malformed-document' })
   })
 })
