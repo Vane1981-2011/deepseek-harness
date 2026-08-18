@@ -6,7 +6,7 @@
  */
 
 import { readFile } from 'node:fs/promises'
-import type { DocumentFormat, DocumentFormatId } from '@deepseek-ai/dsh-docparse'
+import type { DocumentFormat } from '@deepseek-ai/dsh-docparse'
 import { parseCsv } from './parsers/csv.ts'
 import { parseDocx } from './parsers/docx.ts'
 import { parseHtml } from './parsers/html.ts'
@@ -118,6 +118,3 @@ export const LOCAL_FORMATS: readonly DocumentFormat[] = [
     parse: parseOdt,
   },
 ]
-
-/** Ids of every LOCAL_FORMATS entry, in registration order. */
-export const LOCAL_FORMAT_IDS: readonly DocumentFormatId[] = LOCAL_FORMATS.map(format => format.id)
