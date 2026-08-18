@@ -488,6 +488,15 @@ const SERVICE_ROLES: ServiceRole[] = [
     note: 'Search and fetch providers register into one ctx.web seam; tool-web owns the stable model-facing names.',
   },
   {
+    key: 'docparse',
+    pkg: 'docparse',
+    title: 'Document parsing format registry',
+    mode: 'seam',
+    implementations: ['docparse-local'],
+    consumers: ['tool-docparse'],
+    note: 'Eleven local format adapters register into one ctx.docparse seam; tool-docparse owns the stable model-facing parse_document/scan_documents names.',
+  },
+  {
     key: 'spillStore',
     pkg: 'spill',
     title: 'Spill storage seam',

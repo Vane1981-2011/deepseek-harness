@@ -64,6 +64,9 @@ import * as ToolWeb from '@deepseek-ai/dsh-tool-web'
 import VmWorkflowEngine from '@deepseek-ai/dsh-workflow-worker-thread'
 import * as ToolRalph from '@deepseek-ai/dsh-tool-ralph'
 import * as ToolWorkflow from '@deepseek-ai/dsh-tool-workflow'
+import DocumentParseService from '@deepseek-ai/dsh-docparse'
+import * as DocParseLocal from '@deepseek-ai/dsh-docparse-local'
+import * as ToolDocparse from '@deepseek-ai/dsh-tool-docparse'
 import { githubSlug } from './verify-md-links.ts'
 
 /** Attachment seam marker that makes the attachments-conditional `read_image` schema harvestable. */
@@ -267,6 +270,22 @@ const TOOL_PACKAGES: ToolPackage[] = [
     },
     note:
       'Not in any shipped tree (a deliberate opt-in — dynamic package code reaches the real runtime, see .agents/notes/implemented/feature/2026-07-08-self-referential-cordis-toolset.md). The toolset injects `ctx.dynamicCordisRunner` from `@deepseek-ai/dsh-cordis-host-runner`, which owns the definition registry and the vm sandbox; a composition missing it never activates the tools. A running package may register ADDITIONAL model-visible tools until it is stopped, undefined, or DSH restarts; a full changed request header logs those tool-set changes.',
+  },
+  {
+    pkg: '@deepseek-ai/dsh-tool-docparse',
+    dir: 'tool-docparse',
+    source: 'packages/docparse/tool-docparse/src/index.ts',
+    requires: ['ctx.tools', 'ctx.docparse'],
+    writes: ['tool/call', 'tool/result'],
+    async mount(ctx) {
+      // The tools inject `docparse`; boot the service and the eleven local
+      // format adapters so both schemas register without reading any file.
+      await ctx.plugin(DocumentParseService)
+      await ctx.plugin(DocParseLocal)
+      await ctx.plugin(ToolDocparse)
+    },
+    note:
+      'parse_document and scan_documents keep format detection, window assembly, and per-file parsing behind ctx.docparse, so model-visible schemas stay stable across format adapters. The schema harvest mounts the service and the eleven local format adapters so both tools register; registration never reads a file.',
   },
   {
     pkg: '@deepseek-ai/dsh-tool-bash-persistent',

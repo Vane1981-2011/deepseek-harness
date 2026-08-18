@@ -539,6 +539,43 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
     ],
   },
   {
+    key: 'docparse',
+    summary: 'The document parsing service, registered as `ctx.docparse` (one instance per context).',
+    description: 'The document parsing service, registered as `ctx.docparse` (one instance per context). Formats are contributed by plugins through `registerFormat`; the service owns detection (extension, then magic/deep sniff) and assembles the requested block window over the selected adapter\'s stream.',
+    methods: [
+      {
+        signature: 'registerFormat(format: DocumentFormat): () => void',
+        description: 'Register a format adapter. Throws `DocumentParseError` `duplicate-format` when the id or one of its extensions is already claimed. Returns a disposer; disposed with the calling fiber.',
+        parameters: [{ name: 'format', description: 'the adapter; its `id` and `extensions` claim the registry slots.' }],
+        returns: 'the disposer that unregisters the format.',
+      },
+      {
+        signature: 'formats(): string[]',
+        description: 'Ids of every currently registered format.',
+        parameters: [],
+        returns: 'the registered format ids.',
+      },
+      {
+        signature: 'async detectFormat(path: string, signal?: AbortSignal): Promise<{ id: DocumentFormatId; detectedBy: \'extension\' | \'magic\' }>',
+        description: 'Detect the format of one path: registered extension first, then magic prefixes and deep `detect` sniffing over the first 4096 bytes. Throws `unrecognized-format` or `ambiguous-format` when content cannot be pinned.',
+        parameters: [{ name: 'path', description: 'the file path to detect.' }, { name: 'signal', description: 'optional cancellation signal forwarded to `detect` hooks.' }],
+        returns: 'the detected id and the mechanism that found it.',
+      },
+      {
+        signature: 'async parse(request: DocumentParseRequest, signal?: AbortSignal): Promise<ParsedDocument>',
+        description: 'Parse one window of a document. Stats the path first (a missing path throws `file-not-found`, a directory `not-a-file`), resolves the format (explicit id or detection; an unregistered id throws `format-unavailable`), then streams the adapter\'s events and returns the blocks fitting `maxBlocks` and `maxBlockChars`, with chunk offsets for paging.',
+        parameters: [{ name: 'request', description: 'path, optional format override, and window bounds.' }, { name: 'signal', description: 'optional cancellation signal forwarded to the adapter.' }],
+        returns: 'the assembled window with bookkeeping.',
+      },
+      {
+        signature: 'async scan(request: DirectoryScanRequest, signal?: AbortSignal): Promise<DirectoryScanResult>',
+        description: 'Scan a directory, attempt files matching `patterns` (or every registered extension when `patterns` is omitted) up to `maxFiles`, and summarize each. A file whose format cannot be detected, or that vanishes mid-scan, counts toward `failed` without an entry; a detected file that fails to parse yields a `status: \'error\'` entry with its message.',
+        parameters: [{ name: 'request', description: 'directory, optional `patterns` filter, and `maxFiles` cap.' }, { name: 'signal', description: 'optional cancellation signal.' }],
+        returns: 'per-file summaries, aggregate totals, and the cap flag.',
+      },
+    ],
+  },
+  {
     key: 'e2b',
     summary: 'Creates one lazily consumable E2B SDK handle and deletes the sandbox at timeout or disposal.',
     description: 'Creates one lazily consumable E2B SDK handle and deletes the sandbox at timeout or disposal. Creation begins at plugin construction; adapters await getSandbox before their first operation.',
@@ -2950,6 +2987,38 @@ export const TYPE_API: readonly TypeApiEntry[] = [
     declaration: 'export interface DirectoryRegistrationHandle {\n    (): void;\n    replace(entries: readonly LlmConfigurableProvider[]): void;\n}',
   },
   {
+    name: 'DirectoryScanRequest',
+    declaration: 'export interface DirectoryScanRequest {\n    readonly directory: string;\n    readonly recursive?: boolean;\n    readonly patterns?: string[];\n    readonly maxFiles?: number;\n}',
+  },
+  {
+    name: 'DirectoryScanResult',
+    declaration: 'export interface DirectoryScanResult {\n    readonly root: string;\n    readonly totals: {\n        readonly files: number;\n        readonly parsed: number;\n        readonly failed: number;\n        readonly totalBytes: number;\n    };\n    readonly files: readonly ScannedFile[];\n    readonly truncated: boolean;\n}',
+  },
+  {
+    name: 'DocumentBlock',
+    declaration: 'export type DocumentBlock = {\n    readonly kind: \'heading\';\n    readonly level: number;\n    readonly text: string;\n} | {\n    readonly kind: \'paragraph\';\n    readonly inline: readonly InlineSpan[];\n} | {\n    readonly kind: \'list\';\n    readonly ordered: boolean;\n    readonly items: readonly {\n        readonly text: string;\n        readonly depth: number;\n    }[];\n} | {\n    readonly kind: \'code\';\n    readonly language?: string;\n    readonly text: string;\n} | {\n    readonly kind: \'quote\';\n    readonly text: string;\n} | {\n    readonly kind: \'table\';\n    readonly headers: readonly string[];\n    readonly rows: readonly string[][];\n} | {\n    readonly kind: \'image\';\n    readonly alt?: string;\n    readonly src?: string;\n} | {\n    readonly kind: \'page-break\';\n    readonly page: number;\n} | {\n    readonly kind: \'json\';\n    readonly value: unknown;\n} | {\n    readonly kind: \'raw\';\n    readonly text: string;\n};',
+  },
+  {
+    name: 'DocumentFormat',
+    declaration: 'export interface DocumentFormat {\n    readonly id: DocumentFormatId;\n    readonly extensions: readonly string[];\n    readonly magic?: readonly Uint8Array[];\n    detect?(path: string, signal?: AbortSignal): Promise<boolean>;\n    readonly requiresWholeFile: boolean;\n    parse(path: string, signal?: AbortSignal, options?: DocumentParseOptions): AsyncIterable<ParseEvent>;\n}',
+  },
+  {
+    name: 'DocumentFormatId',
+    declaration: 'export type DocumentFormatId = (typeof DOCUMENT_FORMAT_IDS)[number];',
+  },
+  {
+    name: 'DocumentParseOptions',
+    declaration: 'export interface DocumentParseOptions {\n    readonly maxInflatedBytes?: number;\n}',
+  },
+  {
+    name: 'DocumentParseRequest',
+    declaration: 'export interface DocumentParseRequest {\n    readonly path: string;\n    readonly format?: DocumentFormatId;\n    readonly blockOffset?: number;\n    readonly maxBlocks?: number;\n    readonly maxBlockChars?: number;\n}',
+  },
+  {
+    name: 'DocumentWarning',
+    declaration: 'export interface DocumentWarning {\n    readonly code: string;\n    readonly message: string;\n    readonly location?: string;\n}',
+  },
+  {
     name: 'Domain',
     declaration: 'export interface Domain<S extends DomainSpec> {\n    readonly name: string;\n    readonly global: DomainGlobalHandleOf<S>;\n    table<N extends keyof S[\'tables\'] & string>(name: N): KvTable<TableKeyOf<S, N>, TableValueOf<S, N>>;\n    close(): Promise<void>;\n}',
   },
@@ -3156,6 +3225,10 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   {
     name: 'InboxTarget',
     declaration: 'export type InboxTarget = \'next-turn\' | \'next-step\';',
+  },
+  {
+    name: 'InlineSpan',
+    declaration: 'export interface InlineSpan {\n    readonly text: string;\n    readonly bold?: boolean;\n    readonly italic?: boolean;\n    readonly code?: boolean;\n    readonly link?: string;\n}',
   },
   {
     name: 'InvariantFailure',
@@ -3474,6 +3547,18 @@ export const TYPE_API: readonly TypeApiEntry[] = [
     declaration: 'export interface OneShotSubagentDescriptorData extends SubagentDescriptorBase {\n    readonly mode: \'one-shot\';\n    readonly label?: string;\n}',
   },
   {
+    name: 'OutlineItem',
+    declaration: 'export interface OutlineItem {\n    readonly level: number;\n    readonly text: string;\n}',
+  },
+  {
+    name: 'ParsedDocument',
+    declaration: 'export interface ParsedDocument {\n    readonly file: {\n        readonly path: string;\n        readonly format: DocumentFormatId;\n        readonly detectedBy: \'extension\' | \'magic\' | \'explicit\';\n        readonly sizeBytes: number;\n    };\n    readonly metadata: Record<string, unknown>;\n    readonly outline: readonly OutlineItem[];\n    readonly blocks: readonly DocumentBlock[];\n    readonly chunk: {\n        readonly offset: number;\n        readonly nextOffset: number;\n        readonly hasMore: boolean;\n    };\n    readonly stats: {\n        readonly charCount: number;\n        readonly blockCount: number;\n    };\n    readonly truncated: boolean;\n    readonly warnings: readonly DocumentWarning[];\n}',
+  },
+  {
+    name: 'ParseEvent',
+    declaration: 'export type ParseEvent = {\n    readonly type: \'metadata\';\n    readonly value: Record<string, unknown>;\n} | {\n    readonly type: \'outline\';\n    readonly items: readonly OutlineItem[];\n} | {\n    readonly type: \'block\';\n    readonly block: DocumentBlock;\n} | {\n    readonly type: \'warning\';\n    readonly warning: DocumentWarning;\n};',
+  },
+  {
     name: 'PermissionSelect',
     declaration: 'export interface PermissionSelect {\n    options: PresetOption[];\n    currentValue: string;\n}',
   },
@@ -3680,6 +3765,10 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   {
     name: 'SaveTextSpill',
     declaration: 'export interface SaveTextSpill {\n    owner: SpillOwner;\n    source: SpillSource;\n    suggestedName: string;\n    content: string;\n}',
+  },
+  {
+    name: 'ScannedFile',
+    declaration: 'export interface ScannedFile {\n    readonly path: string;\n    readonly format: DocumentFormatId;\n    readonly sizeBytes: number;\n    readonly status: \'ok\' | \'error\';\n    readonly summary?: string;\n    readonly error?: string;\n}',
   },
   {
     name: 'ScheduledToolDispatch',

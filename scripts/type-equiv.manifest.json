@@ -1221,6 +1221,46 @@
       "source": "packages/compaction/compaction-tool-result-pruner/src/types.ts"
     },
     {
+      "doc": "docs/subsystems/docparse.md",
+      "symbol": "ParsedDocument",
+      "source": "packages/docparse/docparse/src/types.ts"
+    },
+    {
+      "doc": "docs/subsystems/docparse.md",
+      "symbol": "DocumentBlock",
+      "source": "packages/docparse/docparse/src/types.ts"
+    },
+    {
+      "doc": "docs/subsystems/docparse.md",
+      "symbol": "ParseEvent",
+      "source": "packages/docparse/docparse/src/types.ts"
+    },
+    {
+      "doc": "docs/subsystems/docparse.md",
+      "symbol": "DocumentFormat",
+      "source": "packages/docparse/docparse/src/types.ts"
+    },
+    {
+      "doc": "docs/subsystems/docparse.md",
+      "symbol": "DocumentParseRequest",
+      "source": "packages/docparse/docparse/src/types.ts"
+    },
+    {
+      "doc": "docs/subsystems/docparse.md",
+      "symbol": "DirectoryScanRequest",
+      "source": "packages/docparse/docparse/src/types.ts"
+    },
+    {
+      "doc": "docs/subsystems/docparse.md",
+      "symbol": "ScannedFile",
+      "source": "packages/docparse/docparse/src/types.ts"
+    },
+    {
+      "doc": "docs/subsystems/docparse.md",
+      "symbol": "DirectoryScanResult",
+      "source": "packages/docparse/docparse/src/types.ts"
+    },
+    {
       "doc": "docs/subsystems/subagent.md",
       "symbol": "SubagentCapabilities",
       "source": "packages/subagent/subagent/src/types.ts"
