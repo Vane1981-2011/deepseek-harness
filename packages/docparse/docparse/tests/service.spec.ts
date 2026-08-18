@@ -150,6 +150,22 @@ describe('DocumentParseService', () => {
     })
   })
 
+  it('collects warning events into the returned warnings array', async () => {
+    await withService(async (_ctx, svc) => {
+      svc.registerFormat({
+        id: 'text', extensions: ['txt'], requiresWholeFile: false,
+        async *parse() {
+          yield { type: 'metadata', value: {} }
+          yield { type: 'outline', items: [] }
+          yield { type: 'warning', warning: { code: 'scanned-page', message: 'page 1 has no extractable text', location: 'page 1' } }
+          yield { type: 'block', block: { kind: 'paragraph', inline: [{ text: 'x' }] } }
+        },
+      })
+      const out: ParsedDocument = await svc.parse({ path: realFile })
+      expect(out.warnings).toEqual([{ code: 'scanned-page', message: 'page 1 has no extractable text', location: 'page 1' }])
+    })
+  })
+
   it('scan filters by registered extension by default, honors patterns, and caps at maxFiles', async () => {
     await withService(async (_ctx, svc) => {
       const dir = await mkdtemp(join(tmpdir(), 'docparse-scan-'))

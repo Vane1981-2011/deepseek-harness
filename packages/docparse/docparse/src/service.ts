@@ -13,7 +13,7 @@ import { blockChars, blockPreview, splitBlock } from './block-util.ts'
 import { DocumentParseError } from './error.ts'
 import type {
   DirectoryScanRequest, DirectoryScanResult, DocumentBlock, DocumentFormat, DocumentFormatId,
-  DocumentParseConfig, DocumentParseRequest, OutlineItem, ParsedDocument, ScannedFile,
+  DocumentParseConfig, DocumentParseRequest, DocumentWarning, OutlineItem, ParsedDocument, ScannedFile,
 } from './types.ts'
 
 const DEFAULT_MAX_BLOCKS = 50
@@ -157,6 +157,7 @@ export class DocumentParseService extends Service {
     const maxBlockChars = request.maxBlockChars ?? this.config.maxBlockChars
     const metadata: Record<string, unknown> = {}
     const outline: OutlineItem[] = []
+    const warnings: DocumentWarning[] = []
     const blocks: DocumentBlock[] = []
     let charBudget = maxBlockChars
     let truncated = false
@@ -167,6 +168,7 @@ export class DocumentParseService extends Service {
       if (signal?.aborted) throw new DocumentParseError('parse cancelled', 'cancelled')
       if (event.type === 'metadata') Object.assign(metadata, event.value)
       else if (event.type === 'outline') outline.push(...event.items)
+      else if (event.type === 'warning') warnings.push(event.warning)
       else {
         if (skipped < blockOffset) { skipped++; continue }
         const size = blockChars(event.block)
@@ -199,7 +201,7 @@ export class DocumentParseService extends Service {
       chunk: { offset: blockOffset, nextOffset: blockOffset + returned, hasMore: stopped },
       stats: { charCount: blocks.reduce((n, b) => n + blockChars(b), 0), blockCount: blocks.length },
       truncated,
-      warnings: [],
+      warnings,
     }
   }
 

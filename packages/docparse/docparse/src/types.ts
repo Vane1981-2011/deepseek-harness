@@ -101,6 +101,7 @@ export type ParseEvent =
   | { readonly type: 'metadata'; readonly value: Record<string, unknown> }
   | { readonly type: 'outline'; readonly items: readonly OutlineItem[] }
   | { readonly type: 'block'; readonly block: DocumentBlock }
+  | { readonly type: 'warning'; readonly warning: DocumentWarning }
 
 /** One registered format adapter (the seam's provider unit). */
 export interface DocumentFormat {
