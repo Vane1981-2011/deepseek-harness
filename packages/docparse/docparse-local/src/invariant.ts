@@ -5,7 +5,8 @@
 
 /* jscpd:ignore-start */
 import type { Context } from '@deepseek-ai/cordis'
-import type { InvariantInstaller } from '@deepseek-ai/dsh-invariants'
+import type { InvariantFailure, InvariantInstaller } from '@deepseek-ai/dsh-invariants'
+import { LOCAL_FORMAT_IDS } from './formats.ts'
 
 const PACKAGE_NAME = '@deepseek-ai/dsh-docparse-local'
 
@@ -14,12 +15,16 @@ export const name = 'docparse-local-invariant'
 /** Service required before the companion can reserve package ownership. */
 export const inject = ['invariants']
 
-/**
- * No runtime invariant: the format adapters are
- * registered effect-scoped by the plugin entry (a later task) and their disposal is proven by that
- * package's HMR-safety test; the parsers themselves publish no independent registry stream.
- */
-const install: InvariantInstaller = () => {}
+/** Install a startup check that every local format id is registered while docparse-local is active. */
+const install: InvariantInstaller = Object.assign(
+  (ctx: Context, fail: InvariantFailure): void => {
+    const registered = ctx.docparse.formats()
+    for (const id of LOCAL_FORMAT_IDS) {
+      if (!registered.includes(id)) fail(`format "${id}" is not registered while docparse-local is active`)
+    }
+  },
+  { inject: ['docparse'] as const },
+)
 
 /**
  * Register this package's invariant companion.

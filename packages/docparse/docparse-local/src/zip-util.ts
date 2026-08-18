@@ -1,5 +1,5 @@
 /**
- * Shared zip-metadata helpers for the zip-based format adapters (docx, odt).
+ * Shared zip-metadata helpers for the zip-based format adapters (docx, xlsx, odt).
  * @module @deepseek-ai/dsh-docparse-local/zip-util
  */
 
@@ -13,6 +13,10 @@ const EOCD_FIXED_LENGTH = 22
 const MAX_COMMENT_LENGTH = 0xffff
 /** Byte offset of the central-directory entry's uncompressed size (4 bytes LE). */
 const UNCOMPRESSED_SIZE_OFFSET = 24
+/** Fixed byte length of one central-directory entry header before its variable fields. */
+const CENTRAL_ENTRY_FIXED_LENGTH = 46
+/** Byte offset of the central-directory entry's filename length (2 bytes LE). */
+const FILENAME_LENGTH_OFFSET = 28
 
 /**
  * Sum the declared uncompressed sizes of every entry in a zip archive by
@@ -24,21 +28,46 @@ const UNCOMPRESSED_SIZE_OFFSET = 24
  * Central Directory record is found (the archive is not a valid zip).
  */
 export function zipUncompressedSize(buffer: Uint8Array): number {
+  let total = 0
+  walkCentralDirectory(buffer, (view, offset) => {
+    total += view.getUint32(offset + UNCOMPRESSED_SIZE_OFFSET, true)
+  })
+  return total
+}
+
+/**
+ * List every entry path in a zip archive by walking its central directory and
+ * decoding each entry's filename — no inflation, so directory contents are
+ * readable without decompressing any member.
+ * @param buffer - the complete zip archive bytes.
+ * @returns the entry paths in central-directory order, or an empty array when
+ * no End Of Central Directory record is found (the archive is not a valid zip).
+ */
+export function zipEntryNames(buffer: Uint8Array): string[] {
+  const decoder = new TextDecoder()
+  const names: string[] = []
+  walkCentralDirectory(buffer, (view, offset) => {
+    const nameLength = view.getUint16(offset + FILENAME_LENGTH_OFFSET, true)
+    names.push(decoder.decode(buffer.subarray(offset + CENTRAL_ENTRY_FIXED_LENGTH, offset + CENTRAL_ENTRY_FIXED_LENGTH + nameLength)))
+  })
+  return names
+}
+
+/** Visit each central-directory entry, passing its header offset to `visit`. */
+function walkCentralDirectory(buffer: Uint8Array, visit: (view: DataView, offset: number) => void): void {
   const view = new DataView(buffer.buffer, buffer.byteOffset, buffer.byteLength)
   const eocd = findEndOfCentralDirectory(buffer)
-  if (eocd === -1) return 0
+  if (eocd === -1) return
   const entryCount = view.getUint16(eocd + 10, true)
   let offset = view.getUint32(eocd + 16, true)
-  let total = 0
   for (let i = 0; i < entryCount; i++) {
-    if (offset + 46 > buffer.length || view.getUint32(offset, true) !== CENTRAL_DIRECTORY_SIGNATURE) break
-    total += view.getUint32(offset + UNCOMPRESSED_SIZE_OFFSET, true)
+    if (offset + CENTRAL_ENTRY_FIXED_LENGTH > buffer.length || view.getUint32(offset, true) !== CENTRAL_DIRECTORY_SIGNATURE) break
+    visit(view, offset)
     const nameLength = view.getUint16(offset + 28, true)
     const extraLength = view.getUint16(offset + 30, true)
     const commentLength = view.getUint16(offset + 32, true)
-    offset += 46 + nameLength + extraLength + commentLength
+    offset += CENTRAL_ENTRY_FIXED_LENGTH + nameLength + extraLength + commentLength
   }
-  return total
 }
 
 /** Locate the EOCD record, scanning the last 22..65557 bytes for its signature. */
