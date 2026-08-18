@@ -84,7 +84,6 @@ describe('docparse headless snapshot', () => {
       configPath: overlayPath,
       binArgs: ['--profile', 'headless', '--patch', overlayPath, task],
       tsconfigPath,
-      mode: 'src',
       expectedExitCode: 0,
       env: {
         DSH_PERMISSION_MODE: 'danger-full-access',
