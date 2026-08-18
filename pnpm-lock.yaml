@@ -177,6 +177,12 @@ importers:
       '@deepseek-ai/dsh-cordis-client-runner':
         specifier: workspace:^
         version: link:../../packages/extensions/cordis-client-runner
+      '@deepseek-ai/dsh-docparse':
+        specifier: workspace:^
+        version: link:../../packages/docparse/docparse
+      '@deepseek-ai/dsh-docparse-local':
+        specifier: workspace:^
+        version: link:../../packages/docparse/docparse-local
       '@deepseek-ai/dsh-fs-local':
         specifier: workspace:^
         version: link:../../packages/fs/fs-local
@@ -258,6 +264,9 @@ importers:
       '@deepseek-ai/dsh-tool-cordis':
         specifier: workspace:^
         version: link:../../packages/extensions/tool-cordis
+      '@deepseek-ai/dsh-tool-docparse':
+        specifier: workspace:^
+        version: link:../../packages/docparse/tool-docparse
       '@deepseek-ai/dsh-tool-fs':
         specifier: workspace:^
         version: link:../../packages/fs/tool-fs
@@ -494,6 +503,12 @@ importers:
       '@deepseek-ai/dsh-credentials-local':
         specifier: workspace:*
         version: link:../packages/credentials/credentials-local
+      '@deepseek-ai/dsh-docparse':
+        specifier: workspace:*
+        version: link:../packages/docparse/docparse
+      '@deepseek-ai/dsh-docparse-local':
+        specifier: workspace:*
+        version: link:../packages/docparse/docparse-local
       '@deepseek-ai/dsh-e2b':
         specifier: workspace:*
         version: link:../packages/e2b/e2b
@@ -686,6 +701,9 @@ importers:
       '@deepseek-ai/dsh-tool-cordis':
         specifier: workspace:*
         version: link:../packages/extensions/tool-cordis
+      '@deepseek-ai/dsh-tool-docparse':
+        specifier: workspace:*
+        version: link:../packages/docparse/tool-docparse
       '@deepseek-ai/dsh-tool-fs':
         specifier: workspace:*
         version: link:../packages/fs/tool-fs
