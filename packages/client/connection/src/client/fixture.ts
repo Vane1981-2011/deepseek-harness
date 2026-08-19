@@ -2571,6 +2571,15 @@ function createFixtureWorld(options: FixtureOptions): FixtureWorld {
         }
         return ok(request, locations)
       },
+      resolveDirectory: (request) => {
+        const location = request.payload.location
+        const path = location.startsWith('file://') ? decodeURIComponent(new URL(location).pathname) : location
+        if (childrenOf(path) !== undefined) return ok(request, { directory: path })
+        const cut = path.lastIndexOf('/')
+        const parent = cut <= 0 ? '/' : path.slice(0, cut)
+        if (childrenOf(parent) !== undefined) return ok(request, { directory: parent })
+        return err(request, { code: 'directory-unreadable', message: `cannot resolve ${location}`, details: { path } })
+      },
       openPath: request => ok(request, { opened: true as const }),
     },
     workspace: {
@@ -3108,6 +3117,7 @@ export class FixtureApiClient extends AbstractApiClient {
       case 'host.listDirectory': return this.api.host.listDirectory(request, new AbortController().signal)
       case 'host.createDirectory': return this.api.host.createDirectory(request)
       case 'host.listCommonLocations': return this.api.host.listCommonLocations(request, new AbortController().signal)
+      case 'host.resolveDirectory': return this.api.host.resolveDirectory(request, new AbortController().signal)
       case 'host.openPath': return this.api.host.openPath(request, new AbortController().signal)
       case 'workspace.list': return this.api.workspace.list(request)
       case 'workspace.create': return this.api.workspace.create(request)

@@ -159,6 +159,9 @@ function fakeApi(overrides: Partial<{ muxFrames: MuxFrame[]; hostFrames: HostFra
       async listCommonLocations(request) {
         return { rpcId: request.rpcId, result: { ok: true, value: [] } }
       },
+      async resolveDirectory(request) {
+        return { rpcId: request.rpcId, result: { ok: true, value: { directory: request.payload.location } } }
+      },
       async openPath(request) {
         return { rpcId: request.rpcId, result: { ok: true, value: { opened: true as const } } }
       },

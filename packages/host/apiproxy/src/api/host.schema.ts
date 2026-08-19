@@ -61,6 +61,16 @@ export const hostListCommonLocationsRequestSchema = z.object({}) satisfies z.Zod
 /** host.listCommonLocations response value: the existing standard locations in fixed order. */
 export const hostListCommonLocationsValueSchema = z.array(commonDirectorySchema) satisfies z.ZodType<Wire<ResponseValue<'host.listCommonLocations'>>>
 
+/** host.resolveDirectory request payload. */
+export const hostResolveDirectoryRequestSchema = z.object({
+  location: z.string().min(1),
+}) satisfies z.ZodType<Wire<RequestPayload<'host.resolveDirectory'>>>
+
+/** host.resolveDirectory response value: the directory the browser should list. */
+export const hostResolveDirectoryValueSchema = z.object({
+  directory: z.string(),
+}) satisfies z.ZodType<Wire<ResponseValue<'host.resolveDirectory'>>>
+
 /** host.createDirectory request payload: name must be one plain path segment. */
 export const hostCreateDirectoryRequestSchema = z.object({
   path: z.string(),

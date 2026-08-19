@@ -92,6 +92,17 @@ export interface HostApi {
   ): Promise<RpcResponse<{ path: string }>>
 
   /**
+   * Resolve a dropped location (a `file://` URI or an absolute path) to the
+   * directory to list: itself when it is a directory, its parent when it is a
+   * file. Only served under the `browse` capability; a not-fully-qualified or
+   * unresolvable location fails with `directory-unreadable`.
+   */
+  resolveDirectory(
+    request: RpcRequest<{ location: string }>,
+    signal: AbortSignal,
+  ): Promise<RpcResponse<{ directory: string }>>
+
+  /**
    * List the platform's standard quick-nav locations for the in-app browser's
    * sidebar; missing directories are omitted. Only served under the `browse`
    * capability; a failure surfaces as `directory-unreadable`.

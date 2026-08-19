@@ -183,6 +183,7 @@ const BROWSE_STUB: DirectoryPickerCapability = {
     { kind: 'documents', path: '/home/user/Documents' },
     { kind: 'downloads', path: '/home/user/Downloads' },
   ],
+  resolveDirectory: async location => ({ directory: location.startsWith('file://') ? decodeURIComponent(new URL(location).pathname) : location }),
 }
 
 describe('host.listDirectory / host.createDirectory', () => {
@@ -223,6 +224,12 @@ describe('host.listDirectory / host.createDirectory', () => {
     })
   })
 
+  it('serves resolveDirectory through the browse capability', async () => {
+    const { api } = await harness(undefined, BROWSE_STUB)
+    const result = await api.host.resolveDirectory(request({ location: '/home/user' }), new AbortController().signal)
+    expect(result.result).toEqual({ ok: true, value: { directory: '/home/user' } })
+  })
+
   it('reports an aborted common-location listing as cancelled', async () => {
     const { api } = await harness(undefined, {
       kind: 'browse',
@@ -231,6 +238,7 @@ describe('host.listDirectory / host.createDirectory', () => {
       commonLocations: signal => new Promise((_resolve, reject) => {
         signal?.addEventListener('abort', () => { reject(new Error('scan aborted')) }, { once: true })
       }),
+      resolveDirectory: async () => ({ directory: '/x' }),
     })
     const abort = new AbortController()
     const pending = api.host.listCommonLocations(request({}), abort.signal)
@@ -244,6 +252,7 @@ describe('host.listDirectory / host.createDirectory', () => {
       list: async () => ({ path: '/home/user', home: '/home/user', crumbs: [], entries: [], truncated: false }),
       createDirectory: async () => '/x',
       commonLocations: async () => { throw new DirectoryPickerError('directory-unreadable', '/home/user', 'cannot list') },
+      resolveDirectory: async () => ({ directory: '/x' }),
     })
     expect((await typed.api.host.listCommonLocations(request({}), new AbortController().signal)).result).toMatchObject({
       ok: false, error: { code: 'directory-unreadable' },
@@ -253,8 +262,48 @@ describe('host.listDirectory / host.createDirectory', () => {
       list: async () => ({ path: '/home/user', home: '/home/user', crumbs: [], entries: [], truncated: false }),
       createDirectory: async () => '/x',
       commonLocations: async () => { throw new Error('disk detached') },
+      resolveDirectory: async () => ({ directory: '/x' }),
     })
     expect((await generic.api.host.listCommonLocations(request({}), new AbortController().signal)).result).toMatchObject({
+      ok: false, error: { code: 'internal' },
+    })
+  })
+
+  it('reports an aborted resolveDirectory as cancelled', async () => {
+    const { api } = await harness(undefined, {
+      kind: 'browse',
+      list: async () => ({ path: '/home/user', home: '/home/user', crumbs: [], entries: [], truncated: false }),
+      createDirectory: async () => '/x',
+      commonLocations: async () => [],
+      resolveDirectory: (_location, signal) => new Promise((_resolve, reject) => {
+        signal?.addEventListener('abort', () => { reject(new Error('probe aborted')) }, { once: true })
+      }),
+    })
+    const abort = new AbortController()
+    const pending = api.host.resolveDirectory(request({ location: '/home/user/file.txt' }), abort.signal)
+    abort.abort()
+    expect((await pending).result).toMatchObject({ ok: false, error: { code: 'cancelled' } })
+  })
+
+  it('maps resolveDirectory failures onto the wire error codes', async () => {
+    const typed = await harness(undefined, {
+      kind: 'browse',
+      list: async () => ({ path: '/home/user', home: '/home/user', crumbs: [], entries: [], truncated: false }),
+      createDirectory: async () => '/x',
+      commonLocations: async () => [],
+      resolveDirectory: async () => { throw new DirectoryPickerError('directory-unreadable', '/home/user', 'cannot resolve') },
+    })
+    expect((await typed.api.host.resolveDirectory(request({ location: '/home/user' }), new AbortController().signal)).result).toMatchObject({
+      ok: false, error: { code: 'directory-unreadable' },
+    })
+    const generic = await harness(undefined, {
+      kind: 'browse',
+      list: async () => ({ path: '/home/user', home: '/home/user', crumbs: [], entries: [], truncated: false }),
+      createDirectory: async () => '/x',
+      commonLocations: async () => [],
+      resolveDirectory: async () => { throw new Error('disk detached') },
+    })
+    expect((await generic.api.host.resolveDirectory(request({ location: '/home/user' }), new AbortController().signal)).result).toMatchObject({
       ok: false, error: { code: 'internal' },
     })
   })
@@ -267,6 +316,7 @@ describe('host.listDirectory / host.createDirectory', () => {
       }),
       createDirectory: async () => '/never',
       commonLocations: async () => [],
+      resolveDirectory: async () => ({ directory: '/x' }),
     })
     const abort = new AbortController()
     const pending = api.host.listDirectory(request({}), abort.signal)
@@ -283,6 +333,9 @@ describe('host.listDirectory / host.createDirectory', () => {
       ok: false, error: { code: 'directory-picker-unavailable', details: { capability: 'native' } },
     })
     expect((await api.host.listCommonLocations(request({}), new AbortController().signal)).result).toMatchObject({
+      ok: false, error: { code: 'directory-picker-unavailable', details: { capability: 'native' } },
+    })
+    expect((await api.host.resolveDirectory(request({ location: '/x' }), new AbortController().signal)).result).toMatchObject({
       ok: false, error: { code: 'directory-picker-unavailable', details: { capability: 'native' } },
     })
   })

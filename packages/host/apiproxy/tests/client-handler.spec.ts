@@ -78,6 +78,7 @@ function scriptedApi(overrides: {
       listDirectory: r => ok(r, { path: '/t', home: '/t', crumbs: [], entries: [], truncated: false }),
       createDirectory: r => ok(r, { path: '/t/new' }),
       listCommonLocations: r => ok(r, []),
+      resolveDirectory: r => ok(r, { directory: r.payload.location }),
       openPath: r => ok(r, { opened: true as const }),
       ...overrides.host,
     },

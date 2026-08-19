@@ -16,7 +16,7 @@ import { hostFrameSchema, muxFrameSchema } from '../api/events.schema.ts'
 import {
   hostCreateDirectoryValueSchema, hostDescribeValueSchema,
   hostListCommonLocationsValueSchema, hostListDirectoryValueSchema,
-  hostOpenPathValueSchema, hostPickDirectoryValueSchema,
+  hostOpenPathValueSchema, hostPickDirectoryValueSchema, hostResolveDirectoryValueSchema,
 } from '../api/host.schema.ts'
 import {
   sessionCancelValueSchema,
@@ -192,6 +192,7 @@ const UNARY_VALUE_SCHEMAS: { [K in keyof RpcMethodMap]: z.ZodType<Wire<ResponseV
   'host.pickDirectory': hostPickDirectoryValueSchema,
   'host.listDirectory': hostListDirectoryValueSchema,
   'host.listCommonLocations': hostListCommonLocationsValueSchema,
+  'host.resolveDirectory': hostResolveDirectoryValueSchema,
   'host.createDirectory': hostCreateDirectoryValueSchema,
   'host.openPath': hostOpenPathValueSchema,
   'workspace.list': workspaceListValueSchema,
