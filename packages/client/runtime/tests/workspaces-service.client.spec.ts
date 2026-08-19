@@ -367,6 +367,19 @@ describe('WorkspaceRuntime', () => {
     await expect(listFailure).rejects.toMatchObject({ rpcError: { code: 'directory-unreadable' } })
   })
 
+  it('resolves a drop target through the browse wire, wrapping business failures', async () => {
+    const ctx = new Context()
+    const api = new FakeApiClient()
+    const workspaces = new WorkspaceRuntime(ctx, api, new SessionRuntime(ctx, api, fakeRemote()))
+    api.onResolveDirectory = () => Promise.resolve(ok({ directory: '/home/u' }))
+    await expect(workspaces.resolveDirectory('file:///home/u/notes.txt')).resolves.toBe('/home/u')
+    expect(api.callsOf('host.resolveDirectory')).toEqual([{ location: 'file:///home/u/notes.txt' }])
+    api.onResolveDirectory = () => Promise.resolve(err({ code: 'directory-unreadable', message: 'denied', details: { path: '/x' } }))
+    const failure = workspaces.resolveDirectory('/x')
+    await expect(failure).rejects.toBeInstanceOf(DirectoryBrowseError)
+    await expect(failure).rejects.toMatchObject({ rpcError: { code: 'directory-unreadable' } })
+  })
+
   it('opens a filesystem path through the host without local state', async () => {
     const ctx = new Context()
     const api = new FakeApiClient()
