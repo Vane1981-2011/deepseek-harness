@@ -223,6 +223,42 @@ describe('host.listDirectory / host.createDirectory', () => {
     })
   })
 
+  it('reports an aborted common-location listing as cancelled', async () => {
+    const { api } = await harness(undefined, {
+      kind: 'browse',
+      list: async () => ({ path: '/home/user', home: '/home/user', crumbs: [], entries: [], truncated: false }),
+      createDirectory: async () => '/x',
+      commonLocations: signal => new Promise((_resolve, reject) => {
+        signal?.addEventListener('abort', () => { reject(new Error('scan aborted')) }, { once: true })
+      }),
+    })
+    const abort = new AbortController()
+    const pending = api.host.listCommonLocations(request({}), abort.signal)
+    abort.abort()
+    expect((await pending).result).toMatchObject({ ok: false, error: { code: 'cancelled' } })
+  })
+
+  it('maps common-location failures onto the wire error codes', async () => {
+    const typed = await harness(undefined, {
+      kind: 'browse',
+      list: async () => ({ path: '/home/user', home: '/home/user', crumbs: [], entries: [], truncated: false }),
+      createDirectory: async () => '/x',
+      commonLocations: async () => { throw new DirectoryPickerError('directory-unreadable', '/home/user', 'cannot list') },
+    })
+    expect((await typed.api.host.listCommonLocations(request({}), new AbortController().signal)).result).toMatchObject({
+      ok: false, error: { code: 'directory-unreadable' },
+    })
+    const generic = await harness(undefined, {
+      kind: 'browse',
+      list: async () => ({ path: '/home/user', home: '/home/user', crumbs: [], entries: [], truncated: false }),
+      createDirectory: async () => '/x',
+      commonLocations: async () => { throw new Error('disk detached') },
+    })
+    expect((await generic.api.host.listCommonLocations(request({}), new AbortController().signal)).result).toMatchObject({
+      ok: false, error: { code: 'internal' },
+    })
+  })
+
   it('reports an aborted listing as cancelled, like the other signal-following RPCs', async () => {
     const { api } = await harness(undefined, {
       kind: 'browse',
