@@ -155,6 +155,20 @@ export class TestWorkspaces implements IWorkspaces {
   }
 
   /**
+   * Drop-target resolution (recorded). The default strips a `file://` prefix;
+   * stub for richer behavior.
+   * @param location - `file://` URI or path.
+   * @param signal - aborts the wire request.
+   * @returns the directory to list.
+   */
+  async resolveDirectory(location: string, signal?: AbortSignal): Promise<string> {
+    this.calls.push({ method: 'resolveDirectory', args: [location, signal] })
+    const stub = this.stubs.get('resolveDirectory')
+    if (stub !== undefined) return await (stub(location, signal) as Promise<string>)
+    return location.startsWith('file://') ? location.slice('file://'.length) : location
+  }
+
+  /**
    * Browse child creation (recorded). The default joins parent and name.
    * @param path - absolute existing parent directory.
    * @param name - single path segment.

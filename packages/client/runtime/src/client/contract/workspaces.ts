@@ -53,6 +53,14 @@ export interface IWorkspaces {
    */
   listCommonLocations(signal?: AbortSignal): Promise<CommonDirectory[]>
   /**
+   * Resolve a dropped location (a `file://` URI or an absolute path) to the
+   * directory to list through the Host's `browse` capability.
+   * @param location - `file://` URI or absolute path.
+   * @param signal - aborts the wire request.
+   * @returns the directory to list.
+   */
+  resolveDirectory(location: string, signal?: AbortSignal): Promise<string>
+  /**
    * Create one child directory through the Host's `browse` capability.
    * @param path - absolute existing parent directory.
    * @param name - single non-blank path segment.

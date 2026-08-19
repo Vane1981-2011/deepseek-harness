@@ -133,6 +133,9 @@ export class FakeApiClient implements IApiClient {
   onListCommonLocations: (payload: unknown) => Promise<RpcResponse<{ kind: 'home' | 'desktop' | 'documents' | 'downloads'; path: string }[]>> =
     () => Promise.resolve(ok([{ kind: 'home', path: '/home/fake' }]))
 
+  onResolveDirectory: (payload: unknown) => Promise<RpcResponse<{ directory: string }>> =
+    () => Promise.resolve(ok({ directory: '/home/user' }))
+
   private readonly muxConns: StreamConn<MuxFrame>[] = []
   private readonly hostConns: StreamConn<HostFrame>[] = []
   lastSearchSignal: AbortSignal | undefined
@@ -183,6 +186,7 @@ export class FakeApiClient implements IApiClient {
     listDirectory: (payload: unknown) => this.record('host.listDirectory', payload, this.onListDirectory(payload)),
     createDirectory: (payload: unknown) => this.record('host.createDirectory', payload, this.onCreateDirectory(payload)),
     listCommonLocations: (payload: unknown) => this.record('host.listCommonLocations', payload, this.onListCommonLocations(payload)),
+    resolveDirectory: (payload: unknown) => this.record('host.resolveDirectory', payload, this.onResolveDirectory(payload)),
     openPath: (payload: unknown) => this.record('host.openPath', payload, this.onOpenPath(payload)),
   }
 

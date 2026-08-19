@@ -112,6 +112,7 @@ export interface IApiClient {
     listDirectory(payload: RequestPayload<'host.listDirectory'>, signal?: AbortSignal): Promise<RpcResponse<ResponseValue<'host.listDirectory'>>>
     createDirectory(payload: RequestPayload<'host.createDirectory'>, signal?: AbortSignal): Promise<RpcResponse<ResponseValue<'host.createDirectory'>>>
     listCommonLocations(payload: RequestPayload<'host.listCommonLocations'>, signal?: AbortSignal): Promise<RpcResponse<ResponseValue<'host.listCommonLocations'>>>
+    resolveDirectory(payload: RequestPayload<'host.resolveDirectory'>, signal?: AbortSignal): Promise<RpcResponse<ResponseValue<'host.resolveDirectory'>>>
     openPath(payload: RequestPayload<'host.openPath'>, signal?: AbortSignal): Promise<RpcResponse<ResponseValue<'host.openPath'>>>
   }
   workspace: {
@@ -445,6 +446,7 @@ export abstract class AbstractApiClient implements IApiClient {
     listDirectory: (payload, signal) => this.callUnary('host.listDirectory', payload, signal),
     createDirectory: (payload, signal) => this.callUnary('host.createDirectory', payload, signal),
     listCommonLocations: (payload, signal) => this.callUnary('host.listCommonLocations', payload, signal),
+    resolveDirectory: (payload, signal) => this.callUnary('host.resolveDirectory', payload, signal),
     openPath: (payload, signal) => this.callUnary('host.openPath', payload, signal),
   }
 

@@ -238,6 +238,18 @@ export class WorkspaceRuntime implements IWorkspaces {
   }
 
   /**
+   * Resolve a dropped location through the Host's `browse` capability.
+   * @param location - `file://` URI or absolute path.
+   * @param signal - aborts the wire request.
+   * @returns the directory to list.
+   */
+  async resolveDirectory(location: string, signal?: AbortSignal): Promise<string> {
+    const response = await this.api.host.resolveDirectory({ location }, signal)
+    if (!response.result.ok) throw new DirectoryBrowseError(response.result.error)
+    return response.result.value.directory
+  }
+
+  /**
    * Create one child directory through the Host's `browse` capability.
    * @param path - absolute existing parent directory.
    * @param name - single non-blank path segment.
