@@ -1,13 +1,13 @@
 /** Behavior of the browse backend over a real temporary directory tree. */
 
-import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, rm, stat, symlink, writeFile } from 'node:fs/promises'
 import { homedir, tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
 import { DirectoryPickerError } from '@deepseek-ai/dsh-host-directory-picker'
-import type { DirectoryPickerBrowseCapability } from '@deepseek-ai/dsh-host-directory-picker'
-import BrowseDirectoryPicker, { boundedInsert, fullyQualified, raceAbort } from '../src/index.ts'
+import type { CommonDirectory, DirectoryPickerBrowseCapability } from '@deepseek-ai/dsh-host-directory-picker'
+import BrowseDirectoryPicker, { boundedInsert, commonLocationCandidates, fullyQualified, raceAbort } from '../src/index.ts'
 import type { ListingCandidate } from '../src/index.ts'
 
 let root: string
@@ -166,6 +166,19 @@ describe('BrowseDirectoryPicker', () => {
     expect(listing.path).toBe(homedir())
   })
 
+  it('commonLocations returns existing standard locations in fixed order', async () => {
+    const home = homedir()
+    const want: CommonDirectory[] = []
+    const subs = [['desktop', 'Desktop'], ['documents', 'Documents'], ['downloads', 'Downloads']] as const
+    want.push({ kind: 'home', path: home })
+    for (const [kind, name] of subs) {
+      const path = join(home, name)
+      const exists = await stat(path).then(info => info.isDirectory()).catch(() => false)
+      if (exists) want.push({ kind, path })
+    }
+    expect(await capability.commonLocations()).toEqual(want)
+  })
+
   it('throws directory-unreadable for a missing target', async () => {
     const missing = join(root, 'no-such-dir')
     const failure = await capability.list(missing).catch((error: unknown) => error)
@@ -227,5 +240,22 @@ describe('BrowseDirectoryPicker', () => {
     // Missing parent is a real failure, not a level to invent.
     const missingParent = await capability.createDirectory(join(root, 'no-such-dir'), 'child').catch((error: unknown) => error)
     expect((missingParent as DirectoryPickerError).code).toBe('directory-create-failed')
+  })
+})
+
+describe('commonLocationCandidates', () => {
+  it('derives the fixed standard set with the platform separator', () => {
+    expect(commonLocationCandidates('/home/x', 'linux')).toEqual([
+      { kind: 'home', path: '/home/x' },
+      { kind: 'desktop', path: '/home/x/Desktop' },
+      { kind: 'documents', path: '/home/x/Documents' },
+      { kind: 'downloads', path: '/home/x/Downloads' },
+    ])
+    expect(commonLocationCandidates('C:\\Users\\x', 'win32')).toEqual([
+      { kind: 'home', path: 'C:\\Users\\x' },
+      { kind: 'desktop', path: 'C:\\Users\\x\\Desktop' },
+      { kind: 'documents', path: 'C:\\Users\\x\\Documents' },
+      { kind: 'downloads', path: 'C:\\Users\\x\\Downloads' },
+    ])
   })
 })

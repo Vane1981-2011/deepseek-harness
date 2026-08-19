@@ -18,7 +18,7 @@ import {
   DirectoryPicker, DirectoryPickerError,
 } from '@deepseek-ai/dsh-host-directory-picker'
 import type {
-  DirectoryEntry, DirectoryListing, DirectoryPickerCapability,
+  CommonDirectory, DirectoryEntry, DirectoryListing, DirectoryPickerCapability,
 } from '@deepseek-ai/dsh-host-directory-picker'
 
 /**
@@ -51,6 +51,29 @@ export function fullyQualified(path: string, platform: NodeJS.Platform = process
   return platform === 'win32'
     ? win32.isAbsolute(path) && /^(?:[A-Za-z]:[\\/]|[\\/]{2}[^\\/]+[\\/]+[^\\/]+)/.test(path)
     : posix.isAbsolute(path)
+}
+
+/**
+ * The platform's standard quick-nav locations in fixed display order. Home is
+ * the account home; desktop/documents/downloads are the conventional names
+ * under it (Windows known-folder redirection is not resolved — see the
+ * package README's Known Limitations). Pure and deterministic so tests can
+ * cover Windows separators from any host.
+ * @param home - the host account home directory.
+ * @param platform - replaces `process.platform` for deterministic tests.
+ * @returns the four candidate locations; existence filtering is the caller's job.
+ */
+export function commonLocationCandidates(
+  home: string,
+  platform: NodeJS.Platform = process.platform,
+): CommonDirectory[] {
+  const joinPath = platform === 'win32' ? win32.join : posix.join
+  return [
+    { kind: 'home', path: home },
+    { kind: 'desktop', path: joinPath(home, 'Desktop') },
+    { kind: 'documents', path: joinPath(home, 'Documents') },
+    { kind: 'downloads', path: joinPath(home, 'Downloads') },
+  ]
 }
 
 /** One streamed listing candidate: the dirent facts a row needs, nothing else retained. */
@@ -200,6 +223,7 @@ export default class BrowseDirectoryPicker extends DirectoryPicker {
     kind: 'browse',
     list: (path, signal) => this.list(path, signal),
     createDirectory: (path, name) => this.createDirectory(path, name),
+    commonLocations: signal => this.commonLocations(signal),
   }
 
   constructor(ctx: Context, private readonly config: Config) {
@@ -320,5 +344,21 @@ export default class BrowseDirectoryPicker extends DirectoryPicker {
       }
       throw new DirectoryPickerError('directory-create-failed', target, `cannot create ${target}: ${messageOf(error)}`)
     }
+  }
+
+  private async commonLocations(signal?: AbortSignal): Promise<CommonDirectory[]> {
+    const locations: CommonDirectory[] = []
+    for (const candidate of commonLocationCandidates(homedir())) {
+      signal?.throwIfAborted()
+      try {
+        // Existence is the only filter; a missing or unreadable location is
+        // simply omitted (the sidebar is an enhancement, never a requirement).
+        if ((await raceAbort(stat(candidate.path), signal)).isDirectory()) locations.push(candidate)
+      } catch (_error: unknown) {
+        /* v8 ignore next -- an abort landing mid-probe needs a stalled stat; a settled missing path returns false and is omitted. */
+        if (signal?.aborted) throw asError(signal.reason)
+      }
+    }
+    return locations
   }
 }
