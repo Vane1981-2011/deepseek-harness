@@ -1,0 +1,6 @@
+# Bilingual-pair consistency record (docs/i18n/README.md): the git blob hash of each
+# side as of the last confirmed-consistent state. Both languages carry equal authority;
+# after editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write .agents/notes/implemented/feature/2026-08-19-directory-picker-drag-drop.md
+2026-08-19-directory-picker-drag-drop.md: 008e598b39d4ee9e54ecc804c22f2706f6efeb6b
+2026-08-19-directory-picker-drag-drop.zh.md: 7e9acb41a1cb742c8551901c856663e28bda6a9e
