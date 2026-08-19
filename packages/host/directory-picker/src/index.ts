@@ -34,6 +34,14 @@ export interface DirectoryEntry {
   hidden: boolean
 }
 
+/** One quick-nav location: a fixed platform location the browser lists without navigating. */
+export interface CommonDirectory {
+  /** Stable kind; the client localizes the display label. */
+  kind: 'home' | 'desktop' | 'documents' | 'downloads'
+  /** Absolute host path — clients never join path segments. */
+  path: string
+}
+
 /** One directory level plus its ancestry, as a browse backend reports it. */
 export interface DirectoryListing {
   /** Absolute path of the listed directory. */
@@ -84,6 +92,13 @@ export interface DirectoryPickerBrowseCapability {
    * `directory-create-failed` for a parent that is not fully qualified or any other failure.
    */
   createDirectory(path: string, name: string): Promise<string>
+  /**
+   * List the platform's standard quick-nav locations (home, desktop,
+   * documents, downloads), filtered to those that exist, in that fixed order.
+   * @param signal - caller lifetime; abort stops the existence probes.
+   * @returns the existing locations; the home entry is always present.
+   */
+  commonLocations(signal?: AbortSignal): Promise<CommonDirectory[]>
 }
 
 /**
