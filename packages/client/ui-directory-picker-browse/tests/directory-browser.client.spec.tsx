@@ -1820,4 +1820,15 @@ describe('DirectoryBrowser', () => {
     expect(resolveDirectory).not.toHaveBeenCalled()
     expect(b.listDirectory.mock.calls.length).toBe(listCalls)
   })
+
+  it('accepts a drop during dragover even before the data payload is readable', async () => {
+    mount({})
+    await waitFor(() => { expect(screen.getByRole('listitem')).toBeTruthy() })
+    // A real browser returns an empty getData() during dragover (the payload
+    // is only readable in drop), so the handler must not read the payload
+    // there — it must always preventDefault and set dropEffect to accept it.
+    const dataTransfer = { getData: () => '', dropEffect: 'none' }
+    fireEvent.dragOver(dropTarget(), { dataTransfer })
+    expect(dataTransfer.dropEffect).toBe('copy')
+  })
 })

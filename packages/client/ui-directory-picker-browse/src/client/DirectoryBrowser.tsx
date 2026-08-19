@@ -803,7 +803,10 @@ export function DirectoryBrowser({
       <div
         className={css.editorScope}
         onDragOver={(event) => {
-          if (dropUri(event) === null) return
+          // Always accept the drop: the data payload is only readable in the
+          // `drop` event (browsers return empty getData() during dragover), so
+          // testing dropUri() here would wrongly decline the drop and the
+          // `drop` event would never fire.
           event.preventDefault()
           event.dataTransfer.dropEffect = 'copy'
           setDropActive(true)
