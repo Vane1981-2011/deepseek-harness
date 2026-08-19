@@ -86,6 +86,7 @@ export function apply(ctx: ClientContext): void {
     listDirectory: (path, signal) => ctx.workspaces.listDirectory(path, signal),
     createDirectory: (path, name) => ctx.workspaces.createDirectory(path, name),
     listCommonLocations: signal => ctx.workspaces.listCommonLocations(signal),
+    resolveDirectory: (location, signal) => ctx.workspaces.resolveDirectory(location, signal),
     t: ctx.locale.bind(LOCALE_NS),
   })
   // Both declaration lifetimes must be live before the pair installs; the

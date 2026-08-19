@@ -94,6 +94,7 @@ function mount(overrides: Partial<Parameters<typeof DirectoryBrowser>[0]> = {}) 
   const listCommonLocations = vi.fn(async (): Promise<CommonDirectory[]> => {
     throw new Error('common locations unavailable')
   })
+  const resolveDirectory = vi.fn(async (location: string) => location.slice('file://'.length))
   const onOpen = vi.fn()
   const onClose = vi.fn()
   const props = {
@@ -101,6 +102,7 @@ function mount(overrides: Partial<Parameters<typeof DirectoryBrowser>[0]> = {}) 
     listDirectory,
     createDirectory,
     listCommonLocations,
+    resolveDirectory,
     onOpen,
     onClose,
     busy: false,
@@ -119,6 +121,11 @@ function columns(): HTMLElement[] {
 /** The actionable button inside a listitem seat (rows keep native button semantics). */
 function rowButton(item: HTMLElement): HTMLButtonElement {
   return within(item).getByRole<HTMLButtonElement>('button')
+}
+
+/** The card-scope wrapper the drop handlers live on (display:contents, so found by its class). */
+function dropTarget(): HTMLElement {
+  return document.querySelector('[class*="editorScope"]') as HTMLElement
 }
 
 describe('DirectoryBrowser', () => {
@@ -1791,5 +1798,26 @@ describe('DirectoryBrowser', () => {
     // The first open's fetch settling now must not populate the fresh dialog.
     await act(async () => { settlers[0]!([{ kind: 'home', path: HOME }]) })
     expect(screen.queryByRole('button', { name: 'browser.common.home' })).toBeNull()
+  })
+
+  it('drops a file:// URI onto the dialog: resolves it and navigates to the directory', async () => {
+    const resolveDirectory = vi.fn(async (location: string) => location.slice('file://'.length))
+    const b = mount({ resolveDirectory })
+    await waitFor(() => { expect(screen.getByRole('listitem')).toBeTruthy() })
+    fireEvent.drop(dropTarget(), { dataTransfer: { getData: () => 'file:///home/fixture/Downloads', dropEffect: '' } })
+    expect(resolveDirectory).toHaveBeenCalledWith('file:///home/fixture/Downloads')
+    await waitFor(() => {
+      expect(b.listDirectory).toHaveBeenCalledWith('/home/fixture/Downloads', expect.any(AbortSignal))
+    })
+  })
+
+  it('ignores a drop that carries no file:// URI', async () => {
+    const resolveDirectory = vi.fn(async (location: string) => location)
+    const b = mount({ resolveDirectory })
+    await waitFor(() => { expect(screen.getByRole('listitem')).toBeTruthy() })
+    const listCalls = b.listDirectory.mock.calls.length
+    fireEvent.drop(dropTarget(), { dataTransfer: { getData: () => 'https://example.com/folder', dropEffect: '' } })
+    expect(resolveDirectory).not.toHaveBeenCalled()
+    expect(b.listDirectory.mock.calls.length).toBe(listCalls)
   })
 })

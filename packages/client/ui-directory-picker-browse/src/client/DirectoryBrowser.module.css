@@ -28,6 +28,13 @@
   display: contents;
 }
 
+/* Drop highlight: an inset dashed ring in the info accent while a `file://`
+ * drag hovers the card. */
+.dropActive {
+  outline: 2px dashed var(--dsw-alias-button-info-fill);
+  outline-offset: -2px;
+}
+
 /* Header block: pl24 pr14 pt16 pb8, 8px between title row and crumb row. */
 .header {
   display: flex;

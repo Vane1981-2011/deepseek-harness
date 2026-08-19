@@ -19,6 +19,8 @@ export interface BrowseFlowInjected {
   createDirectory: (path: string, name: string) => Promise<string>
   /** List the platform's standard quick-nav locations (absent on failure the dialog degrades). */
   listCommonLocations: (signal?: AbortSignal) => Promise<CommonDirectory[]>
+  /** Resolve a dropped location (a `file://` URI) to a directory to list. */
+  resolveDirectory: (location: string, signal?: AbortSignal) => Promise<string>
   /** Localized dialog copy (this package's namespace). */
   t: Translate
 }
@@ -39,6 +41,7 @@ export function BrowseDirectoryFlow(props: DirectoryFlowOwnerProps & BrowseFlowI
     listDirectory: props.listDirectory,
     createDirectory: props.createDirectory,
     listCommonLocations: props.listCommonLocations,
+    resolveDirectory: props.resolveDirectory,
     t: props.t,
     onOpen: props.onPicked,
     onClose: props.onCancel,

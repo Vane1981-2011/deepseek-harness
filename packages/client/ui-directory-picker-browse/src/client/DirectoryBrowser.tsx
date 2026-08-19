@@ -35,6 +35,7 @@
  * them.
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
+import type { DragEvent } from 'react'
 import clsx from 'clsx'
 import {
   Button, IconCheckOutline16, IconChevronRightOutline14, IconEditOutline16, IconFolderClose16, IconFolderOpen16,
@@ -55,6 +56,8 @@ export interface DirectoryBrowserProps {
   createDirectory: (path: string, name: string) => Promise<string>
   /** List the platform's standard quick-nav locations; a rejection degrades to no sidebar. */
   listCommonLocations: (signal?: AbortSignal) => Promise<CommonDirectory[]>
+  /** Resolve a dropped `file://` URI to a directory to list. */
+  resolveDirectory: (location: string, signal?: AbortSignal) => Promise<string>
   /** The operator confirmed a directory (the selection, else the listed level). */
   onOpen: (path: string) => void
   /** Close without picking (mask, Escape, Cancel). */
@@ -69,6 +72,19 @@ export interface DirectoryBrowserProps {
 function failureText(error: unknown): string {
   if (error instanceof DirectoryBrowseError) return error.rpcError.message
   return error instanceof Error ? error.message : String(error)
+}
+
+/** The first `file://` URI of a drop's data, or null when the drop carries none (an in-browser drag). */
+function dropUri(event: DragEvent): string | null {
+  const list = event.dataTransfer.getData('text/uri-list')
+    || event.dataTransfer.getData('text/x-moz-url')
+    || event.dataTransfer.getData('text/plain')
+  if (list === '') return null
+  const line = list.split('\n').map(segment => segment.trim()).find(segment => segment !== '' && !segment.startsWith('#'))
+  if (line === undefined) return null
+  const uri = line.split(/\s+/)[0]
+  if (uri === undefined) return null
+  return uri.startsWith('file://') ? uri : null
 }
 
 /**
@@ -262,7 +278,7 @@ function LevelColumn({ entries, selectedPath, busy, onPick, showHidden, filterPr
  * @returns the dialog element (null while closed, via Modal).
  */
 export function DirectoryBrowser({
-  open, listDirectory, listCommonLocations, createDirectory, onOpen, onClose, busy, t,
+  open, listDirectory, listCommonLocations, resolveDirectory, createDirectory, onOpen, onClose, busy, t,
 }: DirectoryBrowserProps) {
   // Miller state: the listed level, the selected row in it, and the selected
   // folder's own listing (the right column; null while nothing is selected).
@@ -283,6 +299,8 @@ export function DirectoryBrowser({
   const [pathDraft, setPathDraft] = useState<string | null>(null)
   // Show-hidden toggle state (pure client-side filter, reset on each open).
   const [showHidden, setShowHidden] = useState(false)
+  // Drop highlight: true while a `file://` drag hovers the dialog card.
+  const [dropActive, setDropActive] = useState(false)
   // Create-folder state: null = closed; a string = the nested dialog's draft.
   const [folderDraft, setFolderDraft] = useState<string | null>(null)
   // Common-location sidebar: null until the open-time fetch settles (a
@@ -596,6 +614,7 @@ export function DirectoryBrowser({
     setPathDraft(null)
     setFolderDraft(null)
     setCreateError(null)
+    setDropActive(false)
     // A close mid-flight (failed Enter, then Cancel) may leave refocus
     // flags armed; retire them so a later render cannot consume them.
     refocusPick.current = false
@@ -782,7 +801,24 @@ export function DirectoryBrowser({
         * cancel. display:contents keeps header/content/footer as direct
         * flex children of the Modal card. */}
       <div
-        className={css.editorScope}
+        className={clsx(css.editorScope, dropActive && css.dropActive)}
+        onDragOver={(event) => {
+          if (dropUri(event) === null) return
+          event.preventDefault()
+          event.dataTransfer.dropEffect = 'copy'
+          setDropActive(true)
+        }}
+        onDragLeave={() => { setDropActive(false) }}
+        onDrop={(event) => {
+          event.preventDefault()
+          setDropActive(false)
+          const uri = dropUri(event)
+          if (uri === null) return
+          resolveDirectory(uri).then(
+            (directory) => { navigate(directory) },
+            (reason: unknown) => { setError(failureText(reason)) },
+          )
+        }}
         onKeyDown={(event) => {
           if (event.key !== 'Escape' || pathDraft === null) return
           // stopPropagation keeps the card-scope Escape from the Modal's
