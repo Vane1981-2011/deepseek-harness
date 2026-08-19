@@ -12,6 +12,7 @@
 import { mkdir, opendir, stat } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { basename, dirname, join, posix, resolve, win32 } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import type { Context } from '@deepseek-ai/cordis'
 import z from '@deepseek-ai/schemastery'
 import {
@@ -224,6 +225,7 @@ export default class BrowseDirectoryPicker extends DirectoryPicker {
     list: (path, signal) => this.list(path, signal),
     createDirectory: (path, name) => this.createDirectory(path, name),
     commonLocations: signal => this.commonLocations(signal),
+    resolveDirectory: (location, signal) => this.resolveDirectory(location, signal),
   }
 
   constructor(ctx: Context, private readonly config: Config) {
@@ -360,5 +362,20 @@ export default class BrowseDirectoryPicker extends DirectoryPicker {
       }
     }
     return locations
+  }
+
+  private async resolveDirectory(location: string, signal?: AbortSignal): Promise<{ directory: string }> {
+    const path = location.startsWith('file:') ? fileURLToPath(location) : location
+    if (!fullyQualified(path)) {
+      throw new DirectoryPickerError('directory-unreadable', path, `cannot resolve "${location}": not a fully qualified path`)
+    }
+    const target = resolve(path)
+    try {
+      const info = await raceAbort(stat(target), signal)
+      return { directory: info.isDirectory() ? target : dirname(target) }
+    } catch (error: unknown) {
+      signal?.throwIfAborted()
+      throw new DirectoryPickerError('directory-unreadable', target, `cannot resolve ${location}: ${messageOf(error)}`)
+    }
   }
 }

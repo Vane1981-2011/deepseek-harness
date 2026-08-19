@@ -99,6 +99,18 @@ export interface DirectoryPickerBrowseCapability {
    * @returns the existing locations; the home entry is always present.
    */
   commonLocations(signal?: AbortSignal): Promise<CommonDirectory[]>
+  /**
+   * Resolve a dropped or typed location to the directory the browser should
+   * list: the location itself when it is a directory, its parent when it is a
+   * file. Accepts a `file://` URI or a fully qualified path; all URI/path
+   * handling stays host-side.
+   * @param location - `file://` URI or fully qualified path.
+   * @param signal - caller lifetime; abort stops the probe.
+   * @returns the directory to list.
+   * @throws {DirectoryPickerError} `directory-unreadable` when the location is
+   * not fully qualified or cannot be resolved.
+   */
+  resolveDirectory(location: string, signal?: AbortSignal): Promise<{ directory: string }>
 }
 
 /**

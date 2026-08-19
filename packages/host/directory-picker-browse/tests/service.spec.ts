@@ -166,6 +166,14 @@ describe('BrowseDirectoryPicker', () => {
     expect(listing.path).toBe(homedir())
   })
 
+  it('resolveDirectory returns a directory itself and a file its parent', async () => {
+    const dir = await capability.resolveDirectory(root)
+    expect(dir).toEqual({ directory: root })
+    const file = await capability.resolveDirectory(join(root, 'notes.txt'))
+    expect(file).toEqual({ directory: root })
+    await expect(capability.resolveDirectory('relative/path')).rejects.toMatchObject({ code: 'directory-unreadable' })
+  })
+
   it('commonLocations returns existing standard locations in fixed order', async () => {
     const home = homedir()
     const want: CommonDirectory[] = []
