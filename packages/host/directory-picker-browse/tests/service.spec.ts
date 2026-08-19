@@ -3,6 +3,7 @@
 import { mkdir, mkdtemp, rm, stat, symlink, writeFile } from 'node:fs/promises'
 import { homedir, tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
+import { pathToFileURL } from 'node:url'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
 import { DirectoryPickerError } from '@deepseek-ai/dsh-host-directory-picker'
@@ -172,6 +173,17 @@ describe('BrowseDirectoryPicker', () => {
     const file = await capability.resolveDirectory(join(root, 'notes.txt'))
     expect(file).toEqual({ directory: root })
     await expect(capability.resolveDirectory('relative/path')).rejects.toMatchObject({ code: 'directory-unreadable' })
+  })
+
+  it('resolveDirectory decodes a file:// URI for a directory and a file', async () => {
+    expect(await capability.resolveDirectory(pathToFileURL(root).href)).toEqual({ directory: root })
+    expect(await capability.resolveDirectory(pathToFileURL(join(root, 'notes.txt')).href)).toEqual({ directory: root })
+  })
+
+  it('resolveDirectory rejects on an aborted signal', async () => {
+    const controller = new AbortController()
+    controller.abort(new Error('aborted by test'))
+    await expect(capability.resolveDirectory(root, controller.signal)).rejects.toMatchObject({ message: 'aborted by test' })
   })
 
   it('commonLocations returns existing standard locations in fixed order', async () => {
