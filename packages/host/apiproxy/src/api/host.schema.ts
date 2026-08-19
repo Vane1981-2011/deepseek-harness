@@ -3,7 +3,7 @@
  */
 
 import { z } from 'zod'
-import type { DirectoryEntry } from './host.ts'
+import type { CommonDirectory, DirectoryEntry } from './host.ts'
 import type { RequestPayload, ResponseValue } from './rpc-map.ts'
 import type { Wire } from './rpc.schema.ts'
 
@@ -48,6 +48,18 @@ export const hostListDirectoryValueSchema = z.object({
   entries: z.array(directoryEntrySchema),
   truncated: z.boolean(),
 }) satisfies z.ZodType<Wire<ResponseValue<'host.listDirectory'>>>
+
+/** One quick-nav location row. */
+export const commonDirectorySchema = z.object({
+  kind: z.enum(['home', 'desktop', 'documents', 'downloads']),
+  path: z.string(),
+}) satisfies z.ZodType<Wire<CommonDirectory>>
+
+/** host.listCommonLocations request payload (empty object literal). */
+export const hostListCommonLocationsRequestSchema = z.object({}) satisfies z.ZodType<Wire<RequestPayload<'host.listCommonLocations'>>>
+
+/** host.listCommonLocations response value: the existing standard locations in fixed order. */
+export const hostListCommonLocationsValueSchema = z.array(commonDirectorySchema) satisfies z.ZodType<Wire<ResponseValue<'host.listCommonLocations'>>>
 
 /** host.createDirectory request payload: name must be one plain path segment. */
 export const hostCreateDirectoryRequestSchema = z.object({

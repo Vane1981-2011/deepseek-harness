@@ -177,6 +177,12 @@ const BROWSE_STUB: DirectoryPickerCapability = {
     if (name === 'unwritable') throw new Error('disk detached')
     return `${path}/${name}`
   },
+  commonLocations: async () => [
+    { kind: 'home', path: '/home/user' },
+    { kind: 'desktop', path: '/home/user/Desktop' },
+    { kind: 'documents', path: '/home/user/Documents' },
+    { kind: 'downloads', path: '/home/user/Downloads' },
+  ],
 }
 
 describe('host.listDirectory / host.createDirectory', () => {
@@ -203,6 +209,20 @@ describe('host.listDirectory / host.createDirectory', () => {
     })
   })
 
+  it('serves common locations through the browse capability', async () => {
+    const { api } = await harness(undefined, BROWSE_STUB)
+    const result = await api.host.listCommonLocations(request({}), new AbortController().signal)
+    expect(result.result).toMatchObject({
+      ok: true,
+      value: [
+        { kind: 'home', path: '/home/user' },
+        { kind: 'desktop', path: '/home/user/Desktop' },
+        { kind: 'documents', path: '/home/user/Documents' },
+        { kind: 'downloads', path: '/home/user/Downloads' },
+      ],
+    })
+  })
+
   it('reports an aborted listing as cancelled, like the other signal-following RPCs', async () => {
     const { api } = await harness(undefined, {
       kind: 'browse',
@@ -210,6 +230,7 @@ describe('host.listDirectory / host.createDirectory', () => {
         signal?.addEventListener('abort', () => { reject(new Error('scan aborted')) }, { once: true })
       }),
       createDirectory: async () => '/never',
+      commonLocations: async () => [],
     })
     const abort = new AbortController()
     const pending = api.host.listDirectory(request({}), abort.signal)
@@ -223,6 +244,9 @@ describe('host.listDirectory / host.createDirectory', () => {
       ok: false, error: { code: 'directory-picker-unavailable', details: { capability: 'native' } },
     })
     expect((await api.host.createDirectory(request({ path: '/x', name: 'y' }))).result).toMatchObject({
+      ok: false, error: { code: 'directory-picker-unavailable', details: { capability: 'native' } },
+    })
+    expect((await api.host.listCommonLocations(request({}), new AbortController().signal)).result).toMatchObject({
       ok: false, error: { code: 'directory-picker-unavailable', details: { capability: 'native' } },
     })
   })

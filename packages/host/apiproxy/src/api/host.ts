@@ -32,6 +32,14 @@ export interface DirectoryListing {
   truncated: boolean
 }
 
+/** One quick-nav location: a fixed platform location the browser lists without navigating. */
+export interface CommonDirectory {
+  /** Stable kind; the client localizes the display label. */
+  kind: 'home' | 'desktop' | 'documents' | 'downloads'
+  /** Absolute host path — the client never joins path segments itself. */
+  path: string
+}
+
 /** Host-level unary methods. */
 export interface HostApi {
   /**
@@ -82,6 +90,16 @@ export interface HostApi {
   createDirectory(
     request: RpcRequest<{ path: string; name: string }>,
   ): Promise<RpcResponse<{ path: string }>>
+
+  /**
+   * List the platform's standard quick-nav locations for the in-app browser's
+   * sidebar; missing directories are omitted. Only served under the `browse`
+   * capability; a failure surfaces as `directory-unreadable`.
+   */
+  listCommonLocations(
+    request: RpcRequest<{}>,
+    signal: AbortSignal,
+  ): Promise<RpcResponse<CommonDirectory[]>>
 
   /**
    * Open a filesystem path with the operating system's default application

@@ -2561,6 +2561,16 @@ function createFixtureWorld(options: FixtureOptions): FixtureWorld {
         directoryTree.set(target, [])
         return ok(request, { path: target })
       },
+      listCommonLocations: (request) => {
+        const locations: { kind: 'home' | 'desktop' | 'documents' | 'downloads'; path: string }[] = [
+          { kind: 'home', path: FIXTURE_HOME },
+        ]
+        for (const [kind, name] of [['desktop', 'Desktop'], ['documents', 'Documents'], ['downloads', 'Downloads']] as const) {
+          const path = `${FIXTURE_HOME}/${name}`
+          if (childrenOf(path) !== undefined) locations.push({ kind, path })
+        }
+        return ok(request, locations)
+      },
       openPath: request => ok(request, { opened: true as const }),
     },
     workspace: {
@@ -3097,6 +3107,7 @@ export class FixtureApiClient extends AbstractApiClient {
       case 'host.pickDirectory': return this.api.host.pickDirectory(request, new AbortController().signal)
       case 'host.listDirectory': return this.api.host.listDirectory(request, new AbortController().signal)
       case 'host.createDirectory': return this.api.host.createDirectory(request)
+      case 'host.listCommonLocations': return this.api.host.listCommonLocations(request, new AbortController().signal)
       case 'host.openPath': return this.api.host.openPath(request, new AbortController().signal)
       case 'workspace.list': return this.api.workspace.list(request)
       case 'workspace.create': return this.api.workspace.create(request)
