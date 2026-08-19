@@ -6,6 +6,8 @@
     - button "browse-golden"
   - button "Edit path":
     - img
+  - complementary "Common locations":
+    - button "Home"
   - list:
     - listitem:
       - button "adopted":

@@ -964,25 +964,25 @@ export function DirectoryBrowser({
         </div>
         <div className={css.body}>
           {common !== null && (
+            // Buttons directly under the complementary region, NOT a <ul>:
+            // a list here would add a third role="list" beside the two Miller
+            // columns and break the dialog's list-counting callers.
             <aside className={css.commonSidebar} aria-label={t('browser.commonLocations')}>
-              <ul className={css.commonList}>
-                {common.map((location) => {
-                  const current = location.path === (child ?? parent)?.path
-                  return (
-                    <li key={location.kind} className={css.commonItem}>
-                      <button
-                        type="button"
-                        className={clsx(css.commonRow, current && css.commonRowActive)}
-                        aria-current={current ? 'true' : undefined}
-                        disabled={parentInert}
-                        onClick={() => { navigate(location.path) }}
-                      >
-                        {t(`browser.common.${location.kind}`)}
-                      </button>
-                    </li>
-                  )
-                })}
-              </ul>
+              {common.map((location) => {
+                const current = location.path === (child ?? parent)?.path
+                return (
+                  <button
+                    key={location.kind}
+                    type="button"
+                    className={clsx(css.commonRow, current && css.commonRowActive)}
+                    aria-current={current ? 'true' : undefined}
+                    disabled={parentInert}
+                    onClick={() => { navigate(location.path) }}
+                  >
+                    {t(`browser.common.${location.kind}`)}
+                  </button>
+                )
+              })}
             </aside>
           )}
           <div className={css.content}>

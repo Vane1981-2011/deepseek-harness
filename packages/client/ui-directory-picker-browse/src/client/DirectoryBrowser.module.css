@@ -249,20 +249,10 @@
   width: 168px;
   overflow-y: auto;
   border-right: 1px solid var(--dsw-alias-border-l3);
-}
-
-.commonList {
-  list-style: none;
-  margin: 0;
-  padding: 16px 8px;
   display: flex;
   flex-direction: column;
   gap: 2px;
-}
-
-.commonItem {
-  display: flex;
-  flex: none;
+  padding: 16px 8px;
 }
 
 /* The row mirrors .row/.rowSelected: a full-width text button with the same
