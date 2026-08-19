@@ -791,7 +791,7 @@ export function DirectoryBrowser({
       // createWorkspace to land after an apparent cancel.
       onClose={() => { if (folderDraft === null && !busy) onClose() }}
       title={t('browser.title')}
-      className={clsx(css.dialog)}
+      className={clsx(css.dialog, dropActive && css.dropActive)}
       headless
     >
       {/* Path-edit cancellation is observed at the card scope, not the
@@ -801,7 +801,7 @@ export function DirectoryBrowser({
         * cancel. display:contents keeps header/content/footer as direct
         * flex children of the Modal card. */}
       <div
-        className={clsx(css.editorScope, dropActive && css.dropActive)}
+        className={css.editorScope}
         onDragOver={(event) => {
           if (dropUri(event) === null) return
           event.preventDefault()

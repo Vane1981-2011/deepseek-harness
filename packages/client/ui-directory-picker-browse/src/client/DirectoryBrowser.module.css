@@ -21,18 +21,20 @@
   --dsh-scrollbar-thumb-hover: var(--dsw-alias-scrollbar-hover-l2);
 }
 
+/* Drop highlight: an inset dashed ring in the info accent around the dialog
+ * card while a `file://` drag hovers it. The handlers sit on the
+ * display:contents editor scope (they still fire through its subtree), but
+ * only the card paints a box for the ring. */
+.dropActive {
+  outline: 2px dashed var(--dsw-alias-button-info-fill);
+  outline-offset: -2px;
+}
+
 /* Card-scope wrapper hosting the path editor's Escape and focus-leave
  * observers; display:contents keeps header/content/footer as direct flex
  * children of the Modal card. */
 .editorScope {
   display: contents;
-}
-
-/* Drop highlight: an inset dashed ring in the info accent while a `file://`
- * drag hovers the card. */
-.dropActive {
-  outline: 2px dashed var(--dsw-alias-button-info-fill);
-  outline-offset: -2px;
 }
 
 /* Header block: pl24 pr14 pt16 pb8, 8px between title row and crumb row. */
