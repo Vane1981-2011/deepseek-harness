@@ -2,5 +2,5 @@
 # side as of the last confirmed-consistent state. Both languages carry equal authority;
 # after editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write .agents/notes/implemented/architecture/2026-07-28-directory-picker-capability-seam.md
-2026-07-28-directory-picker-capability-seam.md: d1578565c2d1bd649fd55de44b78dbc27ebbbc43
-2026-07-28-directory-picker-capability-seam.zh.md: 458506dd3910e3f2a08cc2498447919a79649253
+2026-07-28-directory-picker-capability-seam.md: 75664e9c79a1d12c52758ee221465007aa8dffeb
+2026-07-28-directory-picker-capability-seam.zh.md: 8efe4007d5a826c48fc33c581e0920806b3058db

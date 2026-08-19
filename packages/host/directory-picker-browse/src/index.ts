@@ -365,7 +365,12 @@ export default class BrowseDirectoryPicker extends DirectoryPicker {
   }
 
   private async resolveDirectory(location: string, signal?: AbortSignal): Promise<{ directory: string }> {
-    const path = location.startsWith('file:') ? fileURLToPath(location) : location
+    let path: string
+    try {
+      path = location.startsWith('file:') ? fileURLToPath(location) : location
+    } catch {
+      throw new DirectoryPickerError('directory-unreadable', location, `cannot resolve "${location}": malformed file URI`)
+    }
     if (!fullyQualified(path)) {
       throw new DirectoryPickerError('directory-unreadable', path, `cannot resolve "${location}": not a fully qualified path`)
     }

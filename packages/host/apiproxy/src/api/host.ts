@@ -104,8 +104,8 @@ export interface HostApi {
 
   /**
    * List the platform's standard quick-nav locations for the in-app browser's
-   * sidebar; missing directories are omitted. Only served under the `browse`
-   * capability; a failure surfaces as `directory-unreadable`.
+   * sidebar; missing/unreadable locations are omitted; a non-browse capability
+   * answers `directory-picker-unavailable`.
    */
   listCommonLocations(
     request: RpcRequest<{}>,

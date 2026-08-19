@@ -814,9 +814,16 @@ export function DirectoryBrowser({
           setDropActive(false)
           const uri = dropUri(event)
           if (uri === null) return
+          const generation = openGeneration.current
           resolveDirectory(uri).then(
-            (directory) => { navigate(directory) },
-            (reason: unknown) => { setError(failureText(reason)) },
+            (directory) => {
+              if (generation !== openGeneration.current) return
+              navigate(directory)
+            },
+            (reason: unknown) => {
+              if (generation !== openGeneration.current) return
+              setError(failureText(reason))
+            },
           )
         }}
         onKeyDown={(event) => {
