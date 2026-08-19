@@ -1,7 +1,7 @@
 /** Test-owned workspaces face: the renderer standard-kit observable plus recorded actions. */
 import { createSnapshotStore } from '@deepseek-ai/dsh-client-runtime/client'
 import type {
-  DirectoryListing, IWorkspaces, SessionId, SnapshotStore, WorkspaceId, WorkspaceListState, WorkspaceView,
+  CommonDirectory, DirectoryListing, IWorkspaces, SessionId, SnapshotStore, WorkspaceId, WorkspaceListState, WorkspaceView,
 } from '@deepseek-ai/dsh-client-runtime/client'
 import { workspaceListState } from './fixtures.ts'
 import type { Stabilizer } from './fixtures.ts'
@@ -135,6 +135,23 @@ export class TestWorkspaces implements IWorkspaces {
       entries: [],
       truncated: false,
     }
+  }
+
+  /**
+   * Common-location listing (recorded). The default serves the four standard
+   * locations; stub to shape or reject.
+   * @returns the existing locations.
+   */
+  async listCommonLocations(signal?: AbortSignal): Promise<CommonDirectory[]> {
+    this.calls.push({ method: 'listCommonLocations', args: [signal] })
+    const stub = this.stubs.get('listCommonLocations')
+    if (stub !== undefined) return await (stub(signal) as Promise<CommonDirectory[]>)
+    return [
+      { kind: 'home', path: '/home/test' },
+      { kind: 'desktop', path: '/home/test/Desktop' },
+      { kind: 'documents', path: '/home/test/Documents' },
+      { kind: 'downloads', path: '/home/test/Downloads' },
+    ]
   }
 
   /**

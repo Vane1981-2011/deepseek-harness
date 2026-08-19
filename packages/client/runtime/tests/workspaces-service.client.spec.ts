@@ -349,6 +349,24 @@ describe('WorkspaceRuntime', () => {
     await expect(workspaces.createDirectory('/home/u', 'fresh')).rejects.toMatchObject({ rpcError: { code: 'directory-exists' } })
   })
 
+  it('lists common locations through the browse wire, wrapping business failures', async () => {
+    const ctx = new Context()
+    const api = new FakeApiClient()
+    const workspaces = new WorkspaceRuntime(ctx, api, new SessionRuntime(ctx, api, fakeRemote()))
+    const locations = [
+      { kind: 'home' as const, path: '/home/u' },
+      { kind: 'desktop' as const, path: '/home/u/Desktop' },
+    ]
+    api.onListCommonLocations = () => Promise.resolve(ok(locations))
+    await expect(workspaces.listCommonLocations()).resolves.toEqual(locations)
+    // The empty payload is sent literally, matching the host request schema.
+    expect(api.callsOf('host.listCommonLocations')).toEqual([{}])
+    api.onListCommonLocations = () => Promise.resolve(err({ code: 'directory-unreadable', message: 'denied', details: { path: '/x' } }))
+    const listFailure = workspaces.listCommonLocations()
+    await expect(listFailure).rejects.toBeInstanceOf(DirectoryBrowseError)
+    await expect(listFailure).rejects.toMatchObject({ rpcError: { code: 'directory-unreadable' } })
+  })
+
   it('opens a filesystem path through the host without local state', async () => {
     const ctx = new Context()
     const api = new FakeApiClient()
