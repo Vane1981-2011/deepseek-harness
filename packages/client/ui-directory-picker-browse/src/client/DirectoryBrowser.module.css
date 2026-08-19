@@ -225,6 +225,72 @@
   background: var(--dsw-alias-border-l3);
 }
 
+/* Common-location quick-nav sidebar: a fixed 168px rail left of the Miller
+ * columns, listing the host's standard locations. It sits beside the content
+ * in the .body flex row; a failed fetch keeps it hidden and leaves the dialog
+ * fully usable without it. */
+.body {
+  display: flex;
+  flex: 1 1 0;
+  min-height: 0;
+}
+
+.commonSidebar {
+  flex: none;
+  width: 168px;
+  overflow-y: auto;
+  border-right: 1px solid var(--dsw-alias-border-l3);
+}
+
+.commonList {
+  list-style: none;
+  margin: 0;
+  padding: 16px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.commonItem {
+  display: flex;
+  flex: none;
+}
+
+/* The row mirrors .row/.rowSelected: a full-width text button with the same
+ * hover and active pills, so the rail reads as part of the same list. */
+.commonRow {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 28px;
+  flex: none;
+  padding: 4px 8px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+  font-size: 13px;
+  line-height: 20px;
+  font-weight: 500;
+  color: var(--dsw-alias-label-primary);
+}
+
+.commonRow:hover {
+  background: var(--dsw-alias-interactive-bg-hover);
+}
+
+.commonRowActive,
+.commonRowActive:hover {
+  background: var(--dsw-alias-interactive-bg-active, var(--dsw-alias-interactive-bg-hover));
+}
+
+.commonRow:disabled {
+  cursor: default;
+  color: var(--dsw-alias-label-caption);
+}
+
 .rowSeat {
   display: flex;
   flex: none;

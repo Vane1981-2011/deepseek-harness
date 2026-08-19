@@ -40,7 +40,7 @@ import {
   Button, IconCheckOutline16, IconChevronRightOutline14, IconEditOutline16, IconFolderClose16, IconFolderOpen16,
   IconPlusOutline16, Modal,
 } from '@deepseek-ai/dsh-client-ui-primitives'
-import type { DirectoryEntry, DirectoryListing } from '@deepseek-ai/dsh-client-runtime/client'
+import type { CommonDirectory, DirectoryEntry, DirectoryListing } from '@deepseek-ai/dsh-client-runtime/client'
 import { DirectoryBrowseError } from '@deepseek-ai/dsh-client-runtime/client'
 import type { Translate } from '@deepseek-ai/dsh-client-locale/client'
 import css from './DirectoryBrowser.module.css'
@@ -53,6 +53,8 @@ export interface DirectoryBrowserProps {
   listDirectory: (path?: string, signal?: AbortSignal) => Promise<DirectoryListing>
   /** Create one child directory under an existing parent. */
   createDirectory: (path: string, name: string) => Promise<string>
+  /** List the platform's standard quick-nav locations; a rejection degrades to no sidebar. */
+  listCommonLocations: (signal?: AbortSignal) => Promise<CommonDirectory[]>
   /** The operator confirmed a directory (the selection, else the listed level). */
   onOpen: (path: string) => void
   /** Close without picking (mask, Escape, Cancel). */
@@ -259,7 +261,9 @@ function LevelColumn({ entries, selectedPath, busy, onPick, showHidden, filterPr
  * @param props - owner-controlled browser props.
  * @returns the dialog element (null while closed, via Modal).
  */
-export function DirectoryBrowser({ open, listDirectory, createDirectory, onOpen, onClose, busy, t }: DirectoryBrowserProps) {
+export function DirectoryBrowser({
+  open, listDirectory, listCommonLocations, createDirectory, onOpen, onClose, busy, t,
+}: DirectoryBrowserProps) {
   // Miller state: the listed level, the selected row in it, and the selected
   // folder's own listing (the right column; null while nothing is selected).
   const [parent, setParent] = useState<DirectoryListing | null>(null)
@@ -281,6 +285,9 @@ export function DirectoryBrowser({ open, listDirectory, createDirectory, onOpen,
   const [showHidden, setShowHidden] = useState(false)
   // Create-folder state: null = closed; a string = the nested dialog's draft.
   const [folderDraft, setFolderDraft] = useState<string | null>(null)
+  // Common-location sidebar: null until the open-time fetch settles (a
+  // rejection stays null — the dialog degrades without the sidebar).
+  const [common, setCommon] = useState<CommonDirectory[] | null>(null)
   const [creatingFolder, setCreatingFolder] = useState(false)
   const [createError, setCreateError] = useState<string | null>(null)
   const requestSeq = useRef(0)
@@ -570,6 +577,12 @@ export function DirectoryBrowser({ open, listDirectory, createDirectory, onOpen,
       setChild(null)
       setCreatingFolder(false)
       setShowHidden(false)
+      setCommon(null)
+      const generation = openGeneration.current
+      listCommonLocations().then(
+        (locations) => { if (generation === openGeneration.current) setCommon(locations) },
+        () => { /* degrade: leave the sidebar hidden; listing/navigation are unaffected */ },
+      )
       navigate()
       return
     }
@@ -587,7 +600,7 @@ export function DirectoryBrowser({ open, listDirectory, createDirectory, onOpen,
     // flags armed; retire them so a later render cannot consume them.
     refocusPick.current = false
     refocusEditZone.current = false
-  }, [open, navigate, supersede])
+  }, [open, navigate, supersede, listCommonLocations])
 
   /** The folder a create or Open acts on: the selection, else the listed level. */
   const targetPath = selected?.path ?? parent?.path ?? null
@@ -913,43 +926,67 @@ export function DirectoryBrowser({ open, listDirectory, createDirectory, onOpen,
               )}
           </div>
         </div>
-        <div className={css.content}>
-          <div className={css.millerRow} ref={millerRowRef}>
-            {parent !== null && (
-              <LevelColumn
-                entries={parent.entries}
-                selectedPath={selected?.path ?? null}
-                busy={parentInert}
-                onPick={select}
-                showHidden={showHidden}
-                filterPrefix={child === null ? typedPrefix : null}
-                pathEditing={draftPending}
-              />
-            )}
-            {twoPane && <span className={css.divider} />}
-            {twoPane && child !== null && (
-              <LevelColumn
-                entries={child.entries}
-                selectedPath={null}
-                busy={parentInert}
-                onPick={advance}
-                showHidden={showHidden}
-                filterPrefix={typedPrefix}
-                pathEditing={draftPending}
-              />
-            )}
+        <div className={css.body}>
+          {common !== null && (
+            <aside className={css.commonSidebar} aria-label={t('browser.commonLocations')}>
+              <ul className={css.commonList}>
+                {common.map((location) => {
+                  const current = location.path === (child ?? parent)?.path
+                  return (
+                    <li key={location.kind} className={css.commonItem}>
+                      <button
+                        type="button"
+                        className={clsx(css.commonRow, current && css.commonRowActive)}
+                        aria-current={current ? 'true' : undefined}
+                        disabled={parentInert}
+                        onClick={() => { navigate(location.path) }}
+                      >
+                        {t(`browser.common.${location.kind}`)}
+                      </button>
+                    </li>
+                  )
+                })}
+              </ul>
+            </aside>
+          )}
+          <div className={css.content}>
+            <div className={css.millerRow} ref={millerRowRef}>
+              {parent !== null && (
+                <LevelColumn
+                  entries={parent.entries}
+                  selectedPath={selected?.path ?? null}
+                  busy={parentInert}
+                  onPick={select}
+                  showHidden={showHidden}
+                  filterPrefix={child === null ? typedPrefix : null}
+                  pathEditing={draftPending}
+                />
+              )}
+              {twoPane && <span className={css.divider} />}
+              {twoPane && child !== null && (
+                <LevelColumn
+                  entries={child.entries}
+                  selectedPath={null}
+                  busy={parentInert}
+                  onPick={advance}
+                  showHidden={showHidden}
+                  filterPrefix={typedPrefix}
+                  pathEditing={draftPending}
+                />
+              )}
+            </div>
+            {loading && slowScan
+            && <div className={clsx(css.status, css.loadingFloat)} role="status">{t('browser.loading')}</div>}
+            {/* The backend bounds a level at its complete-result limit; say so
+            * whenever a visible pane was cut instead of letting the tail of a
+            * huge directory go silently missing. The note describes the panes
+            * on screen, so an in-flight scan leaves it alone — hiding it while
+            * the stale view still shows the cut level would shift the columns
+            * on every navigation away from it. */}
+            {(parent?.truncated === true || child?.truncated === true)
+            && <div className={css.status} role="status">{t('browser.truncated')}</div>}
+            {error !== null && <div className={css.error} role="alert">{error}</div>}
           </div>
-          {loading && slowScan
-          && <div className={clsx(css.status, css.loadingFloat)} role="status">{t('browser.loading')}</div>}
-          {/* The backend bounds a level at its complete-result limit; say so
-          * whenever a visible pane was cut instead of letting the tail of a
-          * huge directory go silently missing. The note describes the panes
-          * on screen, so an in-flight scan leaves it alone — hiding it while
-          * the stale view still shows the cut level would shift the columns
-          * on every navigation away from it. */}
-          {(parent?.truncated === true || child?.truncated === true)
-          && <div className={css.status} role="status">{t('browser.truncated')}</div>}
-          {error !== null && <div className={css.error} role="alert">{error}</div>}
         </div>
         <div className={css.footerBar}>
           <Button

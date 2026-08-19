@@ -46,6 +46,11 @@ export function apply(ctx: ClientContext): void {
         'browser.loading': '加载中…',
         'browser.truncated': '文件夹过多，仅显示开头部分。',
         'browser.showHidden': '显示隐藏文件',
+        'browser.commonLocations': '常用位置',
+        'browser.common.home': '主目录',
+        'browser.common.desktop': '桌面',
+        'browser.common.documents': '文档',
+        'browser.common.downloads': '下载',
       }],
       ['en', {
         'browser.title': 'Select Workspace Directory',
@@ -61,6 +66,11 @@ export function apply(ctx: ClientContext): void {
         'browser.loading': 'Loading…',
         'browser.truncated': 'Too many folders to list; only the beginning is shown.',
         'browser.showHidden': 'Show hidden files',
+        'browser.commonLocations': 'Common locations',
+        'browser.common.home': 'Home',
+        'browser.common.desktop': 'Desktop',
+        'browser.common.documents': 'Documents',
+        'browser.common.downloads': 'Downloads',
       }],
     ]
     try {
@@ -75,6 +85,7 @@ export function apply(ctx: ClientContext): void {
   const injected = (): BrowseFlowInjected => ({
     listDirectory: (path, signal) => ctx.workspaces.listDirectory(path, signal),
     createDirectory: (path, name) => ctx.workspaces.createDirectory(path, name),
+    listCommonLocations: signal => ctx.workspaces.listCommonLocations(signal),
     t: ctx.locale.bind(LOCALE_NS),
   })
   // Both declaration lifetimes must be live before the pair installs; the

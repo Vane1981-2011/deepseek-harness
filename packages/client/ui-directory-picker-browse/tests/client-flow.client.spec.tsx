@@ -197,6 +197,7 @@ describe('directory-picker-browse client half', () => {
         {...props}
         listDirectory={listDirectory}
         createDirectory={vi.fn(async () => '')}
+        listCommonLocations={vi.fn(() => Promise.reject(new Error('unavailable')))}
         t={t}
       />,
     )
@@ -216,6 +217,7 @@ describe('directory-picker-browse client half', () => {
         {...owner({ open: false })}
         listDirectory={vi.fn(async () => homeListing)}
         createDirectory={vi.fn(async () => '')}
+        listCommonLocations={vi.fn(() => Promise.reject(new Error('unavailable')))}
         t={key => key}
       />,
     )

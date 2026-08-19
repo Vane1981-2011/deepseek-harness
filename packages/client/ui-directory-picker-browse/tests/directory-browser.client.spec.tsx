@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import type { DirectoryListing } from '@deepseek-ai/dsh-client-runtime/client'
+import type { CommonDirectory, DirectoryListing } from '@deepseek-ai/dsh-client-runtime/client'
 import { DirectoryBrowseError } from '@deepseek-ai/dsh-client-runtime/client'
 import { DirectoryBrowser } from '../src/client/DirectoryBrowser.tsx'
 
@@ -89,12 +89,18 @@ function listingFor(path?: string): DirectoryListing {
 function mount(overrides: Partial<Parameters<typeof DirectoryBrowser>[0]> = {}) {
   const listDirectory = vi.fn(async (path?: string) => listingFor(path))
   const createDirectory = vi.fn(async (path: string, name: string) => `${path}/${name}`)
+  // No quick-nav sidebar by default: a rejecting fetch keeps `common` null so
+  // the sidebar (and its extra list role) never renders in unrelated tests.
+  const listCommonLocations = vi.fn(async (): Promise<CommonDirectory[]> => {
+    throw new Error('common locations unavailable')
+  })
   const onOpen = vi.fn()
   const onClose = vi.fn()
   const props = {
     open: true,
     listDirectory,
     createDirectory,
+    listCommonLocations,
     onOpen,
     onClose,
     busy: false,
@@ -102,7 +108,7 @@ function mount(overrides: Partial<Parameters<typeof DirectoryBrowser>[0]> = {}) 
     ...overrides,
   }
   const view = render(<DirectoryBrowser {...props} />)
-  return { view, props, listDirectory, createDirectory, onOpen, onClose }
+  return { view, props, listDirectory, createDirectory, listCommonLocations, onOpen, onClose }
 }
 
 /** The rendered level columns, left-to-right. */
@@ -1748,5 +1754,42 @@ describe('DirectoryBrowser', () => {
     await waitFor(() => { expect(screen.getByRole('listitem').textContent).toBe('Documents') })
     expect(columns()).toHaveLength(1)
     expect(b.listDirectory).toHaveBeenLastCalledWith(undefined, expect.any(AbortSignal))
+  })
+
+  it('renders common locations, highlights the current one, and navigates on click', async () => {
+    const listDirectory = vi.fn(async () => listingFor(HOME))
+    mount({
+      // The open listing resolves to HOME, so the home quick-nav row is
+      // current; the downloads row targets a path the fake tree never serves
+      // (the assertion is only that navigation reached it).
+      listDirectory,
+      listCommonLocations: async () => [
+        { kind: 'home', path: HOME },
+        { kind: 'downloads', path: `${HOME}/Downloads` },
+      ],
+    })
+    await waitFor(() => { expect(screen.getByRole('button', { name: 'browser.common.home' })).toBeTruthy() })
+    expect(screen.getByRole('button', { name: 'browser.common.downloads' })).toBeTruthy()
+    // The level listed on open is HOME, so the home location is the current one.
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'browser.common.home' }).getAttribute('aria-current')).toBe('true')
+    })
+    expect(screen.getByRole('button', { name: 'browser.common.downloads' }).getAttribute('aria-current')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'browser.common.downloads' }))
+    await waitFor(() => { expect(listDirectory).toHaveBeenCalledWith(`${HOME}/Downloads`, expect.any(AbortSignal)) })
+  })
+
+  it('drops a stale common-locations fetch that settles after the flow closed and reopened', async () => {
+    const settlers: ((locations: CommonDirectory[]) => void)[] = []
+    const listCommonLocations = vi.fn(() => new Promise<CommonDirectory[]>((resolve) => { settlers.push(resolve) }))
+    const b = mount({ listCommonLocations })
+    await waitFor(() => { expect(screen.getByRole('listitem')).toBeTruthy() })
+    expect(screen.queryByRole('button', { name: 'browser.common.home' })).toBeNull()
+    b.view.rerender(<DirectoryBrowser {...b.props} open={false} />)
+    b.view.rerender(<DirectoryBrowser {...b.props} open />)
+    await waitFor(() => { expect(screen.getByRole('listitem')).toBeTruthy() })
+    // The first open's fetch settling now must not populate the fresh dialog.
+    await act(async () => { settlers[0]!([{ kind: 'home', path: HOME }]) })
+    expect(screen.queryByRole('button', { name: 'browser.common.home' })).toBeNull()
   })
 })
